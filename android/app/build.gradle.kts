@@ -5,6 +5,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jlleitschuh.gradle.ktlint")
 }
 
 // Base URLs per build type. Nothing is hardcoded in source; BuildConfig.API_BASE_URL is the only entry point.
@@ -206,5 +207,14 @@ val downloadHandModel = tasks.register<DownloadHandModel>("downloadHandModel") {
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(downloadHandModel, DownloadHandModel::outputDir)
+    }
+}
+
+ktlint {
+    version.set("1.3.1")
+    android.set(true)
+    filter {
+        exclude { it.file.path.contains("/build/") }
+        include("**/src/**/*.kt")
     }
 }
