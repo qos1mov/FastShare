@@ -14,6 +14,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import datetime
 from pathlib import Path
 
+from app.domain.transfer_state import TransferState
 from app.storage.base import (
     Device,
     DownloadGrant,
@@ -137,6 +138,13 @@ class MemoryTransferRepo:
 
     async def list_expired(self, now: datetime) -> list[Transfer]:
         return [copy.copy(t) for t in self._items.values() if t.expires_at <= now]
+
+    async def list_held_for_target(self, target_device_id: str) -> list[Transfer]:
+        return [
+            copy.copy(t)
+            for t in self._items.values()
+            if t.held and t.target_device_id == target_device_id and t.state is TransferState.READY
+        ]
 
     async def add_grant(self, grant: DownloadGrant) -> None:
         async with self._lock:

@@ -32,6 +32,8 @@ class CreateTransferRequest(BaseModel):
     mime_type: str = Field(min_length=3, max_length=64)
     size_bytes: int = Field(gt=0)
     sha256: str = Field(min_length=64, max_length=64)
+    # Held transfers wait at READY for a correlated release gesture (cross-device drop).
+    held: bool = False
 
 
 class TransferView(BaseModel):
@@ -155,6 +157,7 @@ async def create_transfer(
         created_at=now,
         expires_at=now + timedelta(seconds=settings.transfer_ttl_seconds),
         idempotency_key=idempotency_key,
+        held=body.held,
     )
     return _view(await container.transfers.add(transfer))
 
@@ -223,12 +226,87 @@ async def upload_content(transfer_id: str, request: Request, auth: AuthDep, cont
         x.updated_at = container.now()
 
     try:
-        await container.transfers.update(transfer_id, mark_ready)
+        readied = await container.transfers.update(transfer_id, mark_ready)
     except IllegalTransition as exc:
         # Cancelled or expired while uploading: discard the bytes.
         await _delete_blob(container, blob_key)
         raise _conflict(exc) from exc
+    if readied.held:
+        # Not offered yet: the receiver's release gesture claims it through /release.
+        return _view(readied)
     return _view(await _set_state(container, transfer_id, TransferState.OFFERED))
+
+
+class ReleaseResponse(BaseModel):
+    transfer: TransferView
+    grant: str
+    expires_at: datetime
+
+
+@router.post("/release", response_model=ReleaseResponse)
+async def release(request: Request, auth: AuthDep, container: ContainerDep) -> ReleaseResponse:
+    """The receiver's release gesture. It claims the newest held transfer bound to this
+    receiver whose source hand left the frame inside the correlation window. The receiver
+    comes from the session; a release that matches nothing, or loses a race, gets 404."""
+    now = container.now()
+    window = timedelta(seconds=container.settings.gesture_correlation_window_seconds)
+
+    def in_window(x: Transfer) -> bool:
+        return x.hand_left_at is not None and now - window <= x.hand_left_at <= now and x.expires_at > now
+
+    candidates = [x for x in await container.transfers.list_held_for_target(auth.device_id) if in_window(x)]
+    candidates.sort(key=lambda x: x.hand_left_at or now, reverse=True)
+    for candidate in candidates:
+        if not await container.pairing.is_paired(candidate.source_device_id, auth.device_id):
+            continue
+
+        def claim(x: Transfer) -> None:
+            if not (
+                x.held and x.target_device_id == auth.device_id and x.state is TransferState.READY and in_window(x)
+            ):
+                raise IllegalTransition(x.state, TransferState.ACCEPTED)
+            x.state = transition(transition(x.state, TransferState.OFFERED), TransferState.ACCEPTED)
+            x.updated_at = now
+
+        try:
+            claimed = await container.transfers.update(candidate.transfer_id, claim)
+        except (NotFound, IllegalTransition):
+            continue
+        grant = new_token()
+        expires_at = min(now + timedelta(seconds=container.settings.download_grant_ttl_seconds), claimed.expires_at)
+        await container.transfers.add_grant(
+            DownloadGrant(hash_token(grant), claimed.transfer_id, auth.device_id, expires_at)
+        )
+        hub = getattr(request.app.state, "hub", None)
+        if hub is not None:
+            await hub.send(
+                claimed.source_device_id,
+                {"type": "transfer_released", "transfer_id": claimed.transfer_id, "target_device_id": auth.device_id},
+            )
+        return ReleaseResponse(transfer=_view(claimed), grant=grant, expires_at=expires_at)
+    raise HTTPException(status.HTTP_404_NOT_FOUND, "no held transfer to release")
+
+
+@router.post("/{transfer_id}/hand-left", response_model=TransferView)
+async def hand_left(transfer_id: str, auth: AuthDep, container: ContainerDep) -> TransferView:
+    """The source's hand carrying a held photo left the frame: this opens the window."""
+    t = await _load_for(container, transfer_id, auth)
+    if t.source_device_id != auth.device_id or not t.held:
+        raise _not_found()
+    allowed = {TransferState.CREATED, TransferState.UPLOADING, TransferState.READY}
+
+    def mark(x: Transfer) -> None:
+        if x.state not in allowed:
+            raise IllegalTransition(x.state, x.state)
+        x.hand_left_at = container.now()
+        x.updated_at = x.hand_left_at
+
+    try:
+        return _view(await container.transfers.update(transfer_id, mark))
+    except NotFound as exc:
+        raise _not_found() from exc
+    except IllegalTransition as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"hand-left not allowed in state {exc.current.value}") from exc
 
 
 @router.post("/{transfer_id}/accept", response_model=GrantResponse)

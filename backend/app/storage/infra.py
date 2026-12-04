@@ -96,6 +96,8 @@ transfers_t = sa.Table(
     sa.Column("blob_key", sa.String(64), nullable=True),
     sa.Column("received_size", sa.BigInteger, nullable=False, server_default="0"),
     sa.Column("updated_at", TZ, nullable=True),
+    sa.Column("held", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.Column("hand_left_at", TZ, nullable=True),
     sa.UniqueConstraint("source_device_id", "idempotency_key", name="transfers_idempotency"),
 )
 
@@ -288,6 +290,16 @@ class PgTransferRepo:
     async def list_expired(self, now: datetime) -> list[Transfer]:
         async with self._engine.connect() as conn:
             rows = (await conn.execute(sa.select(transfers_t).where(transfers_t.c.expires_at <= now))).all()
+        return [_transfer(r) for r in rows]
+
+    async def list_held_for_target(self, target_device_id: str) -> list[Transfer]:
+        stmt = sa.select(transfers_t).where(
+            transfers_t.c.held.is_(True),
+            transfers_t.c.target_device_id == target_device_id,
+            transfers_t.c.state == TransferState.READY.value,
+        )
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(stmt)).all()
         return [_transfer(r) for r in rows]
 
     async def add_grant(self, grant: DownloadGrant) -> None:

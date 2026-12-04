@@ -56,6 +56,8 @@ class Transfer:
     blob_key: str | None = None
     received_size: int = 0
     updated_at: datetime | None = None
+    held: bool = False
+    hand_left_at: datetime | None = None
 
 
 @dataclass
@@ -103,6 +105,7 @@ class TransferRepo(Protocol):
     async def list_expired(self, now: datetime) -> list[Transfer]: ...
     async def add_grant(self, grant: DownloadGrant) -> None: ...
     async def consume_grant(self, grant_hash: str, now: datetime) -> DownloadGrant | None: ...
+    async def list_held_for_target(self, target_device_id: str) -> list[Transfer]: ...
 
 
 class PresenceStore(Protocol):
