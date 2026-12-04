@@ -159,3 +159,12 @@ Test expectation changes and why:
 - State names follow the plan: GRABBING becomes GRAB_CONFIRMING, APPROACHING_RECEIVER becomes NEAR_RECEIVER, TRANSFER_INITIATED becomes RELEASED.
 - `grabRequiresConsecutiveFrames`: after two closed frames the expected state is GRAB_CONFIRMING instead of APPROACHING_PHOTO, because the plan adds that explicit confirming state. The final expectation (HOLDING on the third frame) is unchanged.
 - The old tests fed timestamp 1000 twice (`obs()` default `t = 1000` and `repeat` with `i = 0`). Under the G4 fix the second frame is a duplicate and is dropped, so the rewritten tests use strictly increasing timestamps. The final expectations (HOLDING, CANCELLED on opening away from a receiver, release near a receiver) are unchanged.
+
+## 6. CI failure root cause (confirmed 2026-12-04)
+
+Classification: code problem in `.github/workflows/ci.yml`, not an external block. `gh api repos/qos1mov/FastShare/actions/permissions` returns `{"enabled":true,"allowed_actions":"all","sha_pinning_required":false}`.
+
+- Runs 47294126275 and 47293463178 (0 s, `log not found`): actionlint v1.7.7 reports `.github/workflows/ci.yml:33:0: could not parse as YAML: yaml: line 33: could not find expected ':' [syntax-check]`. The inline Python body at line 33 starts at column 1 and ends the `run: |` block scalar.
+- Run 47293070783 and earlier: job `android`, step `Setup Android SDK` (android-actions/setup-android@v3) runs `sdkmanager tools`, which logs `Warning: Failed to find package 'tools'` and then `Error: The process '/usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager' failed with exit code 1`. The obsolete `tools` package no longer exists in current cmdline-tools.
+
+Fix plan: rewrite ci.yml (plan step 9), moving the backend smoke test into pytest instead of inline Python, and install SDK packages explicitly (`platforms;android-36`, `build-tools;36.0.0`) without the `tools` package.
