@@ -3,7 +3,7 @@
 This file exists for session recovery. Detailed status: `docs/PROJECT_STATUS.md`; measured numbers: `docs/TESTING.md`; defects: `docs/PROJECT_AUDIT.md`.
 
 - Baseline commit: `ce2f8ed`. All later work is local commits on main; nothing is pushed yet.
-- Latest commits this session: 8403570 (repo_validate.py), 61ac3de (model download timeouts), 8247048 (Bluetooth permissions removed), after the ktlint commits 0734240, 53af423, 0cc0120.
+- Latest commits this session: c07953e (ci.yml rewrite), 8403570 (repo_validate.py), 61ac3de (model download timeouts), 8247048 (Bluetooth permissions removed), after the ktlint commits 0734240, 53af423, 0cc0120.
 - Push identity: gh account `mrdevs2011` has push and admin on qos1mov/FastShare.
 - Current stage: Stage 7, ci.yml rewrite with SHA-pinned actions and release.yml (actionlint to /tmp). Then Stage 8 docs, Stage 9 self-review, Stage 10 final verification, push and green CI. Nothing pushed yet.
 - Measured 2026-12-04: Android 178 unit tests, 0 failures; lint 0 errors, 35 warnings (7 UnusedResources). Backend 110 unit + 7 integration, ruff format, ruff check and mypy clean.
