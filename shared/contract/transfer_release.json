@@ -1,0 +1,16 @@
+{
+  "expires_at": "2026-01-01T12:02:00Z",
+  "grant": "<grant>",
+  "transfer": {
+    "created_at": "2026-01-01T12:00:00Z",
+    "display_name": "photo.png",
+    "expires_at": "2026-01-01T12:15:00Z",
+    "mime_type": "image/png",
+    "sha256": "62d4e3930f44605c546643030786913adfc1a6c9b454b5f562338f8df28f3dec",
+    "size_bytes": 128,
+    "source_device_id": "<id-2>",
+    "state": "accepted",
+    "target_device_id": "<id-3>",
+    "transfer_id": "<id-1>"
+  }
+}

@@ -111,7 +111,34 @@ def test_contract_fixtures(client: TestClient) -> None:
     _check("device_rotate", rotated.json(), ids)
 
 
-@pytest.mark.parametrize("name", ["device_register", "transfer_create", "ws_transfer_offer", "app_version"])
+def test_release_contract_fixtures(client: TestClient, register: Any, pair: Any) -> None:
+    ids: dict[str, str] = {}
+    a, b = register("Sender"), register("Receiver")
+    pair(a, b)
+    body = {
+        "target_device_id": b.device_id,
+        "filename": "photo.png",
+        "mime_type": "image/png",
+        "size_bytes": len(PNG),
+        "sha256": sha256(PNG),
+        "held": True,
+    }
+    created = client.post("/api/v1/transfers", headers=a.headers, json=body)
+    assert created.status_code == 201, created.text
+    tid = created.json()["transfer_id"]
+    uploaded = client.put(f"/api/v1/transfers/{tid}/content", headers=a.headers, content=PNG)
+    assert uploaded.json()["state"] == "ready"
+    left = client.post(f"/api/v1/transfers/{tid}/hand-left", headers=a.headers)
+    assert left.status_code == 200, left.text
+    _check("transfer_hand_left", left.json(), ids)
+    released = client.post("/api/v1/transfers/release", headers=b.headers)
+    assert released.status_code == 200, released.text
+    _check("transfer_release", released.json(), ids)
+
+
+@pytest.mark.parametrize(
+    "name", ["device_register", "transfer_create", "ws_transfer_offer", "app_version", "transfer_release"]
+)
 def test_fixtures_hold_no_secrets(name: str) -> None:
     text = (CONTRACT_DIR / f"{name}.json").read_text(encoding="utf-8")
     # The SHA-256 of the public test image is expected content, not a secret.

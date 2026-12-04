@@ -47,6 +47,8 @@ data class CreateTransferRequest(
     @Json(name = "mime_type") val mimeType: String,
     @Json(name = "size_bytes") val sizeBytes: Long,
     val sha256: String,
+    // Held transfers wait at READY until the receiver's release gesture claims them.
+    val held: Boolean = false,
 )
 
 data class TransferView(
@@ -64,6 +66,13 @@ data class TransferView(
 
 data class GrantResponse(
     @Json(name = "transfer_id") val transferId: String,
+    val grant: String,
+    @Json(name = "expires_at") val expiresAt: String,
+)
+
+/** Response of POST /api/v1/transfers/release: the claimed transfer and its single-use grant. */
+data class ReleaseResponse(
+    val transfer: TransferView,
     val grant: String,
     @Json(name = "expires_at") val expiresAt: String,
 )

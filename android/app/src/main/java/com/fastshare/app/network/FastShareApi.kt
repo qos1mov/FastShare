@@ -53,6 +53,14 @@ interface FastShareApi {
         @Body content: RequestBody,
     ): TransferView
 
+    /** Source side: the hand carrying a held photo left the frame; opens the correlation window. */
+    @POST("api/v1/transfers/{id}/hand-left")
+    suspend fun handLeft(@Path("id") transferId: String): TransferView
+
+    /** Receiver side: the release gesture claims the newest held transfer bound to this device. */
+    @POST("api/v1/transfers/release")
+    suspend fun release(): ReleaseResponse
+
     @POST("api/v1/transfers/{id}/accept")
     suspend fun accept(@Path("id") transferId: String): GrantResponse
 

@@ -26,6 +26,7 @@ class ContractTest {
             name == "pairing_code" -> strict(moshi.adapter(PairingCodeResponse::class.java))
             name == "pairing_claim" -> strict(moshi.adapter(PairingClaimResponse::class.java))
             name == "transfer_accept" -> strict(moshi.adapter(GrantResponse::class.java))
+            name == "transfer_release" -> strict(moshi.adapter(ReleaseResponse::class.java))
             name.startsWith("transfer_") && json.trimStart().startsWith("[") ->
                 strict(moshi.adapter<List<TransferView>>(Types.newParameterizedType(List::class.java, TransferView::class.java)))
             name.startsWith("transfer_") -> strict(moshi.adapter(TransferView::class.java))
