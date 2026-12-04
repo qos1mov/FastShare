@@ -15,6 +15,9 @@ log = logging.getLogger("fastshare.app")
 
 router = APIRouter(prefix="/api/v1/app", tags=["app"])
 
+# Same rule as the Android UpdateVerifier: on github.com only this repo's releases.
+RELEASES_PATH = "/qos1mov/FastShare/releases/"
+
 
 class VersionInfo(BaseModel):
     latestVersionCode: int
@@ -28,8 +31,24 @@ class VersionInfo(BaseModel):
 
 
 def apk_url_allowed(url: str, settings: Settings) -> bool:
-    parsed = urlparse(url)
-    return parsed.scheme == "https" and (parsed.hostname or "") in settings.app_apk_allowed_hosts
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme != "https":
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    if port not in (None, 443):
+        return False
+    host = (parsed.hostname or "").lower()
+    if host not in settings.app_apk_allowed_hosts:
+        return False
+    path = parsed.path or ""
+    if ".." in path or "%2e" in path.lower():
+        return False
+    return not (host == "github.com" and not path.startswith(RELEASES_PATH))
 
 
 @router.get("/version", response_model=VersionInfo)
@@ -46,6 +65,6 @@ async def version(container: ContainerDep) -> VersionInfo:
         mandatory=s.app_update_mandatory,
         notes=s.app_update_notes,
         apkUrl=apk_url,
-        apkSha256=s.app_apk_sha256 or None if apk_url else None,
+        apkSha256=(s.app_apk_sha256 or None) if apk_url else None,
         signingCertSha256=s.app_signing_cert_sha256 or None,
     )
