@@ -4,20 +4,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -33,138 +37,155 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fastshare.app.R
-import com.fastshare.app.device.DeviceSession
-import com.fastshare.app.network.DeviceInfo
-import com.fastshare.app.network.FastShareApi
-import kotlinx.coroutines.delay
+import com.fastshare.app.appContainer
+import com.fastshare.app.device.SessionUnavailableException
+import com.fastshare.app.network.PairingClaimRequest
+import com.fastshare.app.network.PeerDevice
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import kotlin.coroutines.cancellation.CancellationException
+
+private sealed interface DevicesUi {
+    data object Loading : DevicesUi
+    data class Error(val message: Int) : DevicesUi
+    data class Loaded(val devices: List<PeerDevice>) : DevicesUi
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DevicesScreen() {
-    val context = LocalContext.current
-    val api = remember { FastShareApi.create() }
-    val session = remember { DeviceSession(context, api) }
+    val container = LocalContext.current.appContainer
     val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf<DevicesUi>(DevicesUi.Loading) }
+    var myCode by remember { mutableStateOf<String?>(null) }
+    var codeInput by remember { mutableStateOf("") }
+    var pairMessage by remember { mutableStateOf<Int?>(null) }
 
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var devices by remember { mutableStateOf<List<DeviceInfo>>(emptyList()) }
-    var myName by remember { mutableStateOf<String?>(null) }
-
-    fun refresh() {
-        scope.launch {
-            loading = true
-            error = null
-            val reg = session.ensureRegistered()
-            if (reg.isFailure) {
-                error = reg.exceptionOrNull()?.message ?: "Registration failed"
-                loading = false
-                return@launch
-            }
-            session.heartbeat()
-            val auth = session.authHeader()
-            if (auth == null) {
-                error = "Not authenticated"
-                loading = false
-                return@launch
-            }
-            try {
-                devices = api.listOnline(auth)
-                myName = session.deviceId?.take(8)
-            } catch (e: Exception) {
-                error = e.message ?: "Failed to load devices"
-                devices = emptyList()
-            } finally {
-                loading = false
-            }
+    suspend fun load() {
+        state = DevicesUi.Loading
+        state = try {
+            container.session.withSession { container.api.heartbeat() }
+            DevicesUi.Loaded(container.session.withSession { container.api.pairedDevices() })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SessionUnavailableException) {
+            DevicesUi.Error(R.string.error_session)
+        } catch (e: Exception) {
+            DevicesUi.Error(R.string.error_network)
         }
     }
 
-    LaunchedEffect(Unit) {
-        refresh()
-        while (true) {
-            delay(15_000)
-            refresh()
-        }
-    }
+    LaunchedEffect(Unit) { load() }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.devices)) },
             actions = {
-                IconButton(onClick = { refresh() }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                IconButton(onClick = { scope.launch { load() } }) {
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
                 }
-            }
+            },
         )
-
-        when {
-            loading && devices.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
-            error != null && devices.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(error ?: "Error", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "Is the backend running? Default: ${FastShareApi.DEFAULT_BASE_URL}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(top = 8.dp, start = 24.dp, end = 24.dp)
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.devices_pair_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.devices_pair_explain), style = MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        myCode = container.session.withSession { container.api.pairingCode() }.code
+                                        pairMessage = null
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        pairMessage = R.string.error_network
+                                    }
+                                }
+                            },
+                        ) { Text(stringResource(R.string.devices_show_code)) }
+                        myCode?.let {
+                            Text(stringResource(R.string.devices_your_code, it), style = MaterialTheme.typography.titleLarge)
+                        }
+                        OutlinedTextField(
+                            value = codeInput,
+                            onValueChange = { v -> codeInput = v.uppercase().filter { it.isLetterOrDigit() }.take(16) },
+                            label = { Text(stringResource(R.string.devices_enter_code)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
                         )
+                        Button(
+                            enabled = codeInput.length >= 6,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            onClick = {
+                                scope.launch {
+                                    pairMessage = try {
+                                        container.session.withSession {
+                                            container.api.claimPairing(PairingClaimRequest(codeInput))
+                                        }
+                                        codeInput = ""
+                                        load()
+                                        R.string.devices_pair_success
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: HttpException) {
+                                        if (e.code() == 400 || e.code() == 404) R.string.devices_pair_invalid else R.string.error_network
+                                    } catch (e: Exception) {
+                                        R.string.error_network
+                                    }
+                                }
+                            },
+                        ) { Text(stringResource(R.string.devices_pair_action)) }
+                        pairMessage?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
                     }
                 }
             }
-            devices.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.no_devices))
+            when (val s = state) {
+                DevicesUi.Loading -> item {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
                 }
-            }
-            else -> {
-                LazyColumn(
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                is DevicesUi.Error -> item {
+                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(s.message), style = MaterialTheme.typography.bodyMedium)
+                        Button(modifier = Modifier.heightIn(min = 48.dp), onClick = { scope.launch { load() } }) {
+                            Text(stringResource(R.string.action_retry))
+                        }
+                    }
+                }
+                is DevicesUi.Loaded -> if (s.devices.isEmpty()) {
                     item {
                         Text(
-                            "You: ${myName ?: "…"}…",
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(bottom = 4.dp)
+                            stringResource(R.string.no_devices),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(24.dp),
                         )
                     }
-                    items(devices, key = { it.deviceId }) { device ->
-                        DeviceCard(device)
+                } else {
+                    items(s.devices, key = { it.deviceId }) { device ->
+                        ListItem(
+                            modifier = Modifier.heightIn(min = 72.dp),
+                            headlineContent = { Text(device.name) },
+                            supportingContent = { Text(device.platform) },
+                            trailingContent = {
+                                Text(
+                                    stringResource(if (device.online) R.string.device_online else R.string.device_offline),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (device.online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                )
+                            },
+                        )
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun DeviceCard(device: DeviceInfo) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(device.name, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    device.platform + " · " + device.appVersion,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            Text(
-                if (device.online) "Online" else "Offline",
-                color = if (device.online) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outline
-            )
         }
     }
 }

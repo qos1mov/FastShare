@@ -1,9 +1,9 @@
 package com.fastshare.app.ui.gallery
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -15,16 +15,21 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,166 +39,232 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
-import com.fastshare.app.device.DeviceSession
+import coil.request.ImageRequest
+import com.fastshare.app.R
+import com.fastshare.app.appContainer
+import com.fastshare.app.device.SessionUnavailableException
 import com.fastshare.app.gallery.GalleryImage
 import com.fastshare.app.gallery.GalleryRepository
-import com.fastshare.app.network.FastShareApi
-import com.fastshare.app.transfer.TransferRepository
+import com.fastshare.app.network.PeerDevice
+import com.fastshare.app.transfer.FileTooLargeException
+import com.fastshare.app.transfer.SendResult
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+
+enum class PhotoAccess { FULL, PARTIAL, DENIED }
+
+private fun photoAccess(context: Context): PhotoAccess {
+    fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+    return when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && granted(Manifest.permission.READ_MEDIA_IMAGES) -> PhotoAccess.FULL
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) -> PhotoAccess.PARTIAL
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && granted(Manifest.permission.READ_EXTERNAL_STORAGE) -> PhotoAccess.FULL
+        else -> PhotoAccess.DENIED
+    }
+}
+
+private fun requestedPermissions(): Array<String> = when {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> arrayOf(
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+    )
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+    else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GalleryScreen() {
     val context = LocalContext.current
+    val container = context.appContainer
     val scope = rememberCoroutineScope()
-    val repo = remember { GalleryRepository(context) }
-    val api = remember { FastShareApi.create() }
-    val session = remember { DeviceSession(context, api) }
-    val transferRepo = remember { TransferRepository(context, api, session) }
-
-    var permissionGranted by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(false) }
-    var uploading by remember { mutableStateOf(false) }
+    var access by remember { mutableStateOf(photoAccess(context)) }
     var images by remember { mutableStateOf<List<GalleryImage>>(emptyList()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var endReached by remember { mutableStateOf(false) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<GalleryImage?>(null) }
+    var receivers by remember { mutableStateOf<List<PeerDevice>?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
+    var sending by remember { mutableStateOf(false) }
 
-    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.READ_MEDIA_IMAGES
-    } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        access = photoAccess(context)
     }
 
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> permissionGranted = granted }
-
-    LaunchedEffect(Unit) {
-        permissionGranted = ContextCompat.checkSelfPermission(
-            context, permission
-        ) == PackageManager.PERMISSION_GRANTED
+    suspend fun loadMore(reset: Boolean) {
+        if (loading) return
+        loading = true
+        loadFailed = false
+        try {
+            val offset = if (reset) 0 else images.size
+            val page = container.gallery.loadPage(offset)
+            images = if (reset) page else images + page
+            endReached = page.size < GalleryRepository.PAGE_SIZE
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            loadFailed = true
+        } finally {
+            loading = false
+        }
     }
 
-    LaunchedEffect(permissionGranted) {
-        if (permissionGranted) {
-            loading = true
-            error = null
-            try {
-                images = repo.loadImages()
+    LaunchedEffect(access) {
+        if (access != PhotoAccess.DENIED) loadMore(reset = true)
+    }
+
+    val gridState = rememberLazyGridState()
+    val nearEnd by remember {
+        derivedStateOf {
+            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= images.size - 12
+        }
+    }
+    LaunchedEffect(nearEnd, images.size) {
+        if (nearEnd && !endReached && images.isNotEmpty()) loadMore(reset = false)
+    }
+
+    fun send(image: GalleryImage, target: PeerDevice) {
+        selected = null
+        scope.launch {
+            sending = true
+            status = context.getString(R.string.gallery_sending, target.name)
+            status = try {
+                when (container.transfers.send(image.uri, target.deviceId, image.displayName, image.mimeType)) {
+                    is SendResult.Sent -> context.getString(R.string.gallery_sent, target.name)
+                    SendResult.AlreadyInFlight -> context.getString(R.string.gallery_already_sending)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: FileTooLargeException) {
+                context.getString(R.string.gallery_too_large)
+            } catch (e: SessionUnavailableException) {
+                context.getString(R.string.error_session)
             } catch (e: Exception) {
-                error = e.message ?: "Failed to load gallery"
+                context.getString(R.string.transfer_failed)
             } finally {
-                loading = false
+                sending = false
             }
         }
     }
 
-    fun shareImage(image: GalleryImage) {
+    fun chooseReceiver(image: GalleryImage) {
+        selected = image
+        receivers = null
         scope.launch {
-            uploading = true
-            status = "Registering…"
-            val reg = session.ensureRegistered()
-            if (reg.isFailure) {
-                status = "Register failed: ${reg.exceptionOrNull()?.message}"
-                uploading = false
-                return@launch
-            }
-            val auth = session.authHeader()
-            status = "Looking for devices…"
-            val online = try {
-                auth?.let { api.listOnline(it) } ?: emptyList()
+            receivers = try {
+                container.session.withSession { container.api.pairedDevices() }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                status = context.getString(R.string.error_network)
                 emptyList()
             }
-            val target = online.firstOrNull()?.deviceId
-            status = if (target != null) "Uploading to ${online.first().name}…" else "Uploading (no target)…"
-            val result = transferRepo.uploadImage(
-                uri = image.uri,
-                displayName = image.displayName,
-                mimeType = image.mimeType,
-                targetDeviceId = target
-            )
-            uploading = false
-            if (result.isSuccess) {
-                val t = result.getOrNull()
-                status = "Ready: ${t?.transferId?.take(8)}… (${t?.state})"
-                Toast.makeText(context, "Transfer created", Toast.LENGTH_SHORT).show()
-            } else {
-                status = "Upload failed: ${result.exceptionOrNull()?.message}"
-            }
         }
+    }
+
+    selected?.let { image ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text(stringResource(R.string.gallery_send_without_gesture)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.gallery_choose_receiver), style = MaterialTheme.typography.titleMedium)
+                    val list = receivers
+                    when {
+                        list == null -> CircularProgressIndicator()
+                        list.isEmpty() -> Text(stringResource(R.string.gallery_no_receiver))
+                        else -> list.forEach { device ->
+                            TextButton(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                onClick = { send(image, device) },
+                            ) { Text(device.name) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selected = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 
     when {
-        !permissionGranted -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "Photo access is needed to show your local gallery.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(16.dp)
+        access == PhotoAccess.DENIED -> CenteredMessage(
+            title = stringResource(R.string.gallery_permission_title),
+            body = stringResource(R.string.media_permission_rationale),
+            action = stringResource(R.string.action_grant_permission),
+            onAction = { launcher.launch(requestedPermissions()) },
+        )
+        images.isEmpty() && loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        images.isEmpty() && loadFailed -> CenteredMessage(
+            title = stringResource(R.string.gallery_error),
+            body = null,
+            action = stringResource(R.string.action_retry),
+            onAction = { scope.launch { loadMore(reset = true) } },
+        )
+        images.isEmpty() -> CenteredMessage(
+            title = stringResource(R.string.gallery_empty),
+            body = null,
+            action = if (access == PhotoAccess.PARTIAL) stringResource(R.string.action_select_more_photos) else null,
+            onAction = { launcher.launch(requestedPermissions()) },
+        )
+        else -> Column(Modifier.fillMaxSize()) {
+            if (access == PhotoAccess.PARTIAL) {
+                TextButton(
+                    modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp),
+                    onClick = { launcher.launch(requestedPermissions()) },
+                ) { Text(stringResource(R.string.gallery_partial_access) + " " + stringResource(R.string.action_select_more_photos)) }
+            }
+            Text(
+                status ?: stringResource(R.string.gallery_long_press_hint),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Adaptive(minSize = 112.dp),
+                contentPadding = PaddingValues(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(images, key = { it.id }) { image ->
+                    AsyncImage(
+                        model = ImageRequest.Builder(context).data(image.uri).size(THUMBNAIL_PX).build(),
+                        contentDescription = stringResource(R.string.photo_content_description, image.displayName),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .combinedClickable(
+                                onClick = {},
+                                onLongClick = { if (!sending) chooseReceiver(image) },
+                            ),
                     )
-                    Button(onClick = { launcher.launch(permission) }) {
-                        Text("Grant permission")
-                    }
                 }
             }
         }
-        loading -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        }
-        error != null -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(error ?: "Error")
-            }
-        }
-        images.isEmpty() -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No photos found on this device")
-            }
-        }
-        else -> {
-            Column(Modifier.fillMaxSize()) {
-                if (status != null || uploading) {
-                    Text(
-                        text = status ?: "Working…",
-                        modifier = Modifier.padding(12.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                Text(
-                    "Long-press a photo to upload / offer transfer",
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 110.dp),
-                    contentPadding = PaddingValues(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(images, key = { it.id }) { image ->
-                        AsyncImage(
-                            model = image.uri,
-                            contentDescription = image.displayName,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .combinedClickable(
-                                    onClick = {},
-                                    onLongClick = { if (!uploading) shareImage(image) }
-                                )
-                        )
-                    }
-                }
-            }
+    }
+}
+
+private const val THUMBNAIL_PX = 256
+
+@Composable
+private fun CenteredMessage(title: String, body: String?, action: String?, onAction: () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            body?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            action?.let { Button(modifier = Modifier.heightIn(min = 48.dp), onClick = onAction) { Text(it) } }
         }
     }
 }

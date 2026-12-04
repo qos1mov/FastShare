@@ -1,17 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FastShare</string>
+    <string name="app_name" translatable="false">FastShare</string>
     <string name="hand_transfer_mode">Hand Transfer Mode</string>
     <string name="gallery">Gallery</string>
     <string name="devices">Devices</string>
     <string name="settings">Settings</string>
-    <string name="camera_permission_rationale">Camera is required for Hand Transfer Mode. All frames are processed on-device and never sent to any server.</string>
-    <string name="media_permission_rationale">Access to photos is needed to display your local gallery and share selected images.</string>
-    <string name="grab_hint">Pinch or close your hand over a photo to grab it</string>
-    <string name="drop_hint">Open your hand over the receiving phone to drop</string>
+    <string name="camera_permission_rationale">The camera is needed for Hand Transfer Mode. Frames are processed on this phone and are never uploaded or recorded.</string>
+    <string name="media_permission_rationale">Photo access is needed to show your gallery and send the photos you choose.</string>
+    <string name="grab_hint">Close your hand over a photo to pick it up</string>
+    <string name="drop_hint">Open your hand over the paired phone to drop</string>
     <string name="tracking_active">Hand tracking active</string>
-    <string name="no_devices">No nearby devices</string>
-    <string name="transfer_in_progress">Transferring…</string>
+    <string name="no_devices">No paired devices yet</string>
+    <string name="transfer_in_progress">Sending...</string>
     <string name="transfer_complete">Photo received</string>
     <string name="transfer_failed">Transfer failed</string>
+
+    <string name="action_refresh">Refresh</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_grant_permission">Allow photo access</string>
+    <string name="action_select_more_photos">Choose more photos</string>
+    <string name="error_network">Cannot reach the FastShare server. Check your connection and try again.</string>
+    <string name="error_session">This device could not sign in to FastShare. Try again later.</string>
+    <string name="error_generic">Something went wrong. Try again.</string>
+
+    <string name="device_online">Online</string>
+    <string name="device_offline">Offline</string>
+    <string name="devices_pair_title">Pair a phone</string>
+    <string name="devices_pair_explain">Show a code on the receiving phone, then type it on the sending phone. Codes work once and expire after a few minutes.</string>
+    <string name="devices_show_code">Show pairing code</string>
+    <string name="devices_your_code">Your code: %1$s</string>
+    <string name="devices_enter_code">Pairing code</string>
+    <string name="devices_pair_action">Pair</string>
+    <string name="devices_pair_success">Phone paired</string>
+    <string name="devices_pair_invalid">That code is wrong, used or expired</string>
+
+    <string name="gallery_permission_title">Your photos stay on this phone</string>
+    <string name="gallery_partial_access">You allowed access to some photos only.</string>
+    <string name="gallery_empty">No photos on this phone</string>
+    <string name="gallery_error">Could not load your photos</string>
+    <string name="gallery_long_press_hint">Long-press a photo to send it</string>
+    <string name="gallery_choose_receiver">Send to</string>
+    <string name="gallery_no_receiver">Pair a phone first on the Devices tab</string>
+    <string name="gallery_send_without_gesture">Send without gesture</string>
+    <string name="gallery_sending">Sending to %1$s</string>
+    <string name="gallery_sent">Sent to %1$s. Waiting for them to accept.</string>
+    <string name="gallery_already_sending">This photo is already being sent</string>
+    <string name="gallery_too_large">This photo is too large to send</string>
+    <string name="photo_content_description">Photo %1$s</string>
 </resources>

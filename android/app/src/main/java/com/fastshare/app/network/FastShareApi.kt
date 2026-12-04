@@ -1,82 +1,81 @@
 package com.fastshare.app.network
 
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
-import okhttp3.MultipartBody
-import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
-import retrofit2.Retrofit
-import retrofit2.converter.moshi.MoshiConverterFactory
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
-import retrofit2.http.Multipart
 import retrofit2.http.POST
-import retrofit2.http.Part
+import retrofit2.http.PUT
 import retrofit2.http.Path
-import java.util.concurrent.TimeUnit
+import retrofit2.http.Streaming
 
+/**
+ * Backend /api/v1 endpoints. The Authorization header is added by the shared
+ * client's auth interceptor, never passed per call, so it cannot be logged by
+ * accident. The base URL comes only from BuildConfig.API_BASE_URL.
+ */
 interface FastShareApi {
-    @POST("v1/devices/register")
-    suspend fun register(@Body body: DeviceRegisterRequest): DeviceRegisterResponse
+    @POST("api/v1/devices/register")
+    suspend fun register(@Body body: RegisterRequest): TokenResponse
 
-    @POST("v1/devices/heartbeat")
-    suspend fun heartbeat(@Header("Authorization") auth: String)
+    @POST("api/v1/devices/me/rotate")
+    suspend fun rotate(): TokenResponse
 
-    @GET("v1/devices/online")
-    suspend fun listOnline(@Header("Authorization") auth: String): List<DeviceInfo>
+    @POST("api/v1/devices/me/revoke")
+    suspend fun revoke()
 
-    @POST("v1/transfers")
+    @POST("api/v1/devices/me/heartbeat")
+    suspend fun heartbeat(): HeartbeatResponse
+
+    @POST("api/v1/devices/pairing/code")
+    suspend fun pairingCode(): PairingCodeResponse
+
+    @POST("api/v1/devices/pairing/claim")
+    suspend fun claimPairing(@Body body: PairingClaimRequest): PairingClaimResponse
+
+    @GET("api/v1/devices")
+    suspend fun pairedDevices(): List<PeerDevice>
+
+    @POST("api/v1/transfers")
     suspend fun createTransfer(
-        @Header("Authorization") auth: String,
-        @Body body: TransferCreateRequest
-    ): TransferInfo
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: CreateTransferRequest,
+    ): TransferView
 
-    @Multipart
-    @POST("v1/transfers/{id}/upload")
-    suspend fun upload(
-        @Header("Authorization") auth: String,
+    @GET("api/v1/transfers/{id}")
+    suspend fun transfer(@Path("id") transferId: String): TransferView
+
+    /** Streamed upload: the body is a RequestBody that reads the image in bounded chunks. */
+    @PUT("api/v1/transfers/{id}/content")
+    suspend fun uploadContent(
         @Path("id") transferId: String,
-        @Part file: MultipartBody.Part
-    ): Map<String, Any>
+        @Body content: RequestBody,
+    ): TransferView
 
-    @POST("v1/transfers/{id}/accept")
-    suspend fun accept(
-        @Header("Authorization") auth: String,
-        @Path("id") transferId: String
-    ): TransferInfo
+    @POST("api/v1/transfers/{id}/accept")
+    suspend fun accept(@Path("id") transferId: String): GrantResponse
 
-    @POST("v1/transfers/{id}/reject")
-    suspend fun reject(
-        @Header("Authorization") auth: String,
-        @Path("id") transferId: String
-    ): TransferInfo
+    @POST("api/v1/transfers/{id}/reject")
+    suspend fun reject(@Path("id") transferId: String): TransferView
 
-    @GET("v1/version")
-    suspend fun version(): VersionInfo
+    @POST("api/v1/transfers/{id}/cancel")
+    suspend fun cancel(@Path("id") transferId: String): TransferView
 
-    companion object {
-        const val DEFAULT_BASE_URL = "http://10.0.2.2:8000/"
+    /** Streamed download; requires the single-use grant returned by [accept]. */
+    @Streaming
+    @GET("api/v1/transfers/{id}/content")
+    suspend fun downloadContent(
+        @Path("id") transferId: String,
+        @Header("X-Download-Grant") grant: String,
+    ): ResponseBody
 
-        fun create(baseUrl: String = DEFAULT_BASE_URL): FastShareApi {
-            val logging = HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BASIC
-            }
-            val client = OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS)
-                .writeTimeout(120, TimeUnit.SECONDS)
-                .addInterceptor(logging)
-                .build()
-            val moshi = Moshi.Builder()
-                .add(KotlinJsonAdapterFactory())
-                .build()
-            return Retrofit.Builder()
-                .baseUrl(baseUrl)
-                .client(client)
-                .addConverterFactory(MoshiConverterFactory.create(moshi))
-                .build()
-                .create(FastShareApi::class.java)
-        }
-    }
+    @POST("api/v1/transfers/{id}/complete")
+    suspend fun complete(
+        @Path("id") transferId: String,
+        @Body body: CompleteRequest,
+    ): TransferView
+
+    @GET("api/v1/app/version")
+    suspend fun appVersion(): AppVersionInfo
 }
