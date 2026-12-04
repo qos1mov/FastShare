@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -104,8 +107,12 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
     implementation("androidx.camera:camera-view:$cameraxVersion")
 
-    // MediaPipe (Hand Landmarker) - version to be validated
-    // implementation("com.google.mediapipe:tasks-vision:0.10.21")
+    // MediaPipe Hand Landmarker. 1.2.3 is the newest release with minSdk 24 (1.3.0 needs 28).
+    // litertlm-android (LLM runtime, arm64/x86_64 only, ~48 MB native) is not used by
+    // HandLandmarker; only ImageEmbedder and InteractiveSegmenter reference it.
+    implementation("com.google.mediapipe:tasks-vision:1.2.3") {
+        exclude(group = "com.google.ai.edge.litertlm", module = "litertlm-android")
+    }
 
     // Networking
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
@@ -135,4 +142,60 @@ dependencies {
 // Contract tests parse the backend's canonical responses.
 tasks.withType<Test>().configureEach {
     systemProperty("fastshare.contractDir", rootProject.file("../shared/contract").absolutePath)
+}
+
+// MediaPipe hand landmarker model: downloaded from Google's official bucket, pinned by
+// SHA-256 and cached in the Gradle user home. It is never committed to the repository.
+abstract class DownloadHandModel : DefaultTask() {
+    @get:Input abstract val url: Property<String>
+    @get:Input abstract val sha256: Property<String>
+    @get:Internal abstract val cacheDir: DirectoryProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    private fun digest(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { s ->
+            val buf = ByteArray(65536)
+            while (true) {
+                val n = s.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { b -> "%02x".format(b) }
+    }
+
+    @TaskAction
+    fun run() {
+        val expected = sha256.get()
+        val cached = cacheDir.get().asFile.resolve("hand_landmarker-$expected.task")
+        if (!cached.exists() || digest(cached) != expected) {
+            cached.parentFile.mkdirs()
+            val part = File(cached.path + ".part")
+            URI(url.get()).toURL().openStream().use { input -> part.outputStream().use { output -> input.copyTo(output) } }
+            val actual = digest(part)
+            if (actual != expected) {
+                part.delete()
+                throw GradleException("hand_landmarker.task SHA-256 mismatch: expected $expected, got $actual")
+            }
+            if (!part.renameTo(cached)) throw GradleException("could not move model into cache")
+        }
+        val out = outputDir.get().asFile
+        out.mkdirs()
+        cached.copyTo(out.resolve("hand_landmarker.task"), overwrite = true)
+    }
+}
+
+val downloadHandModel = tasks.register<DownloadHandModel>("downloadHandModel") {
+    description = "Downloads hand_landmarker.task and verifies its pinned SHA-256."
+    url.set("https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task")
+    sha256.set("fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1")
+    cacheDir.set(File(gradle.gradleUserHomeDir, "caches/fastshare"))
+    outputDir.set(layout.buildDirectory.dir("generated/handModel"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(downloadHandModel, DownloadHandModel::outputDir)
+    }
 }
