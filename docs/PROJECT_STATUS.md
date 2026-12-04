@@ -24,9 +24,10 @@ Last updated: 2026-12-04. Status categories are kept separate. No emulator run a
 | Model download task (pinned SHA-256, 30s/60s timeouts, loud failure naming URL and SHA) | Yes | n/a | n/a | n/a | n/a | No |
 | Manifest permissions (unused Bluetooth removed) | Yes | n/a | n/a | Not verified | Not verified | No |
 | R8 minified release (unsigned) | Yes | n/a | n/a | Not verified | Not verified | No |
+| Repository validation (secrets, emoji, size) | Yes | Yes (test_repo_validate 24) | n/a | n/a | n/a | No |
 | CI workflow | Broken baseline (YAML parse error, obsolete sdkmanager) | n/a | n/a | n/a | n/a | No |
 | Signed release | No | n/a | n/a | n/a | n/a | Pending check for the 4 signing secrets |
 
-Baseline re-verified 2026-12-04 after the ktlint commit and the fixes 61ac3de and 8247048: backend 110 unit and 7 integration tests pass; Android 187 unit tests (178 plain, 9 Robolectric) pass and the full Gradle run ends GRADLE_EXIT=0.
+Baseline re-verified 2026-12-04 after the ktlint commit and the fixes 61ac3de and 8247048: backend 110 unit and 7 integration tests pass; Android 187 unit tests (178 plain, 9 Robolectric) pass and the full Gradle run ends GRADLE_EXIT=0. After 8403570 the backend unit count is 134 (110 + 24 repo_validate tests).
 
 Nothing has been pushed to origin main yet. Measured numbers live in `docs/TESTING.md`.
