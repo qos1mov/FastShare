@@ -185,7 +185,19 @@ abstract class DownloadHandModel : DefaultTask() {
         if (!cached.exists() || digest(cached) != expected) {
             cached.parentFile.mkdirs()
             val part = File(cached.path + ".part")
-            URI(url.get()).toURL().openStream().use { input -> part.outputStream().use { output -> input.copyTo(output) } }
+            val src = url.get()
+            try {
+                val conn = URI(src).toURL().openConnection()
+                conn.connectTimeout = 30_000
+                conn.readTimeout = 60_000
+                conn.getInputStream().use { input -> part.outputStream().use { output -> input.copyTo(output) } }
+            } catch (e: java.io.IOException) {
+                part.delete()
+                throw GradleException(
+                    "Failed to download hand_landmarker.task from $src (expected SHA-256 $expected): ${e.message}",
+                    e
+                )
+            }
             val actual = digest(part)
             if (actual != expected) {
                 part.delete()
