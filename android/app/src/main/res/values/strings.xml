@@ -7,9 +7,6 @@
     <string name="settings">Settings</string>
     <string name="camera_permission_rationale">The camera is needed for Hand Transfer Mode. Frames are processed on this phone and are never uploaded or recorded.</string>
     <string name="media_permission_rationale">Photo access is needed to show your gallery and send the photos you choose.</string>
-    <string name="grab_hint">Close your hand over a photo to pick it up</string>
-    <string name="drop_hint">Open your hand over the paired phone to drop</string>
-    <string name="tracking_active">Hand tracking active</string>
     <string name="no_devices">No paired devices yet</string>
     <string name="transfer_in_progress">Sending...</string>
     <string name="transfer_complete">Photo received</string>

@@ -1,10 +1,7 @@
 package com.fastshare.app.transfer
 
 import android.content.ContentResolver
-import android.content.ContentValues
 import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
 import com.fastshare.app.device.DeviceSession
 import com.fastshare.app.network.CompleteRequest
 import com.fastshare.app.network.CreateTransferRequest
@@ -77,6 +74,7 @@ class TransferRepository(
     private val api: FastShareApi,
     private val session: DeviceSession,
     private val resolver: ContentResolver,
+    private val media: PendingMediaWriter = MediaStorePendingWriter(resolver),
     private val maxUploadBytes: Long = 50L * 1024 * 1024,
 ) {
     private val inFlightLock = Mutex()
@@ -124,28 +122,21 @@ class TransferRepository(
         }
     }
 
-    /** Accepts, downloads and saves a received photo. Returns the published MediaStore URI. */
-    suspend fun receive(offer: TransferView, onProgress: (Long) -> Unit = {}): Uri = withContext(Dispatchers.IO) {
+    /**
+     * Accepts, downloads and saves a received photo. Returns the published content URI.
+     * The entry stays pending until the SHA-256 matches; any failure or cancellation discards it.
+     */
+    suspend fun receive(offer: TransferView, onProgress: (Long) -> Unit = {}): String = withContext(Dispatchers.IO) {
         val grant = session.withSession { api.accept(offer.transferId) }
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, TransferIo.sanitizeDisplayName(offer.displayName))
-            put(MediaStore.Images.Media.MIME_TYPE, offer.mimeType)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/FastShare")
-                put(MediaStore.Images.Media.IS_PENDING, 1)
-            }
-        }
-        val target = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: throw IllegalStateException("MediaStore insert failed")
+        val entry = media.begin(TransferIo.sanitizeDisplayName(offer.displayName), offer.mimeType)
         try {
             val response = api.downloadContent(offer.transferId, grant.grant)
             val measured = response.use { body ->
-                val out = resolver.openOutputStream(target) ?: throw IllegalStateException("cannot open destination")
-                out.use {
+                entry.openOutput().use { out ->
                     val ctx = currentCoroutineContext()
                     TransferIo.copyVerifying(
                         input = body.byteStream(),
-                        output = it,
+                        output = out,
                         expectedSha256 = offer.sha256,
                         expectedSize = offer.sizeBytes,
                         isCancelled = { !ctx.isActive },
@@ -153,13 +144,14 @@ class TransferRepository(
                     )
                 }
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                resolver.update(target, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
-            }
+            currentCoroutineContext().ensureActive()
+            val location = entry.publish()
             session.withSession { api.complete(offer.transferId, CompleteRequest(measured.sha256)) }
-            target
+            location
         } catch (e: Throwable) {
-            runCatching { resolver.delete(target, null, null) }
+            runCatching { entry.discard() }
+            // A cancelled job must end as a coroutine cancellation, not as a transfer failure.
+            currentCoroutineContext().ensureActive()
             throw e
         }
     }

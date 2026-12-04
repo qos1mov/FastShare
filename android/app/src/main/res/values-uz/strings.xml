@@ -6,9 +6,6 @@
     <string name="settings">Sozlamalar</string>
     <string name="camera_permission_rationale">Qo\'l bilan uzatish uchun kamera kerak. Kadrlar shu telefonning o\'zida qayta ishlanadi, hech qayerga yuborilmaydi va yozib olinmaydi.</string>
     <string name="media_permission_rationale">Galereyangizni ko\'rsatish va tanlagan rasmlaringizni yuborish uchun rasmlarga ruxsat kerak.</string>
-    <string name="grab_hint">Rasmni olish uchun ustida qo\'lingizni yuming</string>
-    <string name="drop_hint">Juftlangan telefon ustida qo\'lingizni oching</string>
-    <string name="tracking_active">Qo\'l kuzatilmoqda</string>
     <string name="no_devices">Hali juftlangan qurilma yo\'q</string>
     <string name="transfer_in_progress">Yuborilmoqda...</string>
     <string name="transfer_complete">Rasm qabul qilindi</string>
