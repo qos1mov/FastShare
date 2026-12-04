@@ -20,8 +20,8 @@ Last updated: 2026-12-04. Status categories are kept separate. No emulator run a
 | Android networking, Keystore token, 401 recovery | Yes | Yes | No | Not verified | Not verified | No |
 | Streaming upload and verified download | Yes | Yes | No | Not verified | Not verified | No |
 | Update check, startup gate, verified install | Yes | Yes (UpdateGateTest 5 plus checker, verifier, installer tests) | No | Not verified | Not verified | No |
-| Robolectric UI tests at fontScale 2.0 | No | No | n/a | n/a | n/a | No |
-| R8 minified release | No | n/a | n/a | n/a | n/a | No |
+| Robolectric UI tests at fontScale 2.0 | Yes | Yes (9 tests, sdk 34, one uz) | n/a | n/a | n/a | No |
+| R8 minified release (unsigned) | Yes | n/a | n/a | Not verified | Not verified | No |
 | CI workflow | Broken baseline (YAML parse error, obsolete sdkmanager) | n/a | n/a | n/a | n/a | No |
 | Signed release | No | n/a | n/a | n/a | n/a | Pending check for the 4 signing secrets |
 

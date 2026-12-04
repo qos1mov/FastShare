@@ -40,3 +40,7 @@ Physical testing on Galaxy A3 has **not** been performed in this environment (no
 - BLE is optional for proximity hints.
 - All hand inference is on-device when enabled.
 - Always document real test results after hardware runs.
+
+## Release APK ABIs (measured 2026-12-04, minified assembleRelease)
+
+`unzip -l app-release-unsigned.apk` lists native libraries for arm64-v8a, armeabi-v7a, x86 and x86_64. `lib/armeabi-v7a/libmediapipe_tasks_jni.so` (11.4 MB) is present, so 32-bit ARM phones such as the Galaxy A3 2017 receive the MediaPipe runtime. CapabilityProfile runs those phones on the CPU delegate (DEGRADED). `assets/hand_landmarker.task` (7.8 MB) is packaged. APK size 80.0 MB. Running it on such a phone is NOT VERIFIED.

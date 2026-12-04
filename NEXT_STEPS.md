@@ -9,9 +9,9 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
 - [x] Paired drop correlation: backend (15 tests, including replay and asyncio.gather concurrency) and Android DropTest (14 fake-event tests); fallback labelled in en and uz (83a9ebd, fbff836)
 - [x] Update system: checker, verifier, installer, startup gate (UpdateGateTest 5), UpdateFlow (419af72, 8a5908f)
 - [x] Capability profile gating Hand Mode; Gallery and transfer never gated (8a5908f)
-- [ ] Stage 3: Robolectric Compose UI tests at fontScale 2.0 (sdk 34, one uz case)
-- [ ] Stage 4: remove lint UnusedResources (lint currently reports 7, not 3)
-- [ ] Stage 5: R8 keep rules, minified assembleRelease, ABI record
+- [x] Stage 3: Robolectric Compose UI tests at fontScale 2.0 (9 tests, sdk 34, one uz case) (843f733)
+- [x] Stage 4: removed the 7 resources lint reported as unused (4 strings in both locales, unused adaptive icon set); UnusedResources 0 (f7bcad3)
+- [x] Stage 5: R8 keep rules (Moshi reflection, Retrofit, MediaPipe, protobuf, litertlm dontwarn), minified assembleRelease green, ABIs arm64-v8a, armeabi-v7a, x86, x86_64
 - [ ] Stage 6: ktlint (plugin commit, then a formatting-only commit)
 - [ ] Stage 7: ci.yml rewrite with SHA-pinned actions, release.yml, actionlint clean
 - [ ] Stage 8: docs (BUILD, RELEASE, PRIVACY, TROUBLESHOOTING, API against /openapi.json)
