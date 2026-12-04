@@ -38,7 +38,7 @@
     <string name="gallery_long_press_hint">Yuborish uchun rasmni bosib turing</string>
     <string name="gallery_choose_receiver">Kimga yuborish</string>
     <string name="gallery_no_receiver">Avval Qurilmalar bo\'limida telefonni juftlang</string>
-    <string name="gallery_send_without_gesture">Imo-ishorasiz yuborish</string>
+    <string name="gallery_send_without_gesture">Imo-ishorasiz yuborish (zaxira usul)</string>
     <string name="gallery_sending">%1$s ga yuborilmoqda</string>
     <string name="gallery_sent">%1$s ga yuborildi. Qabul qilishini kutyapmiz.</string>
     <string name="gallery_already_sending">Bu rasm allaqachon yuborilmoqda</string>
@@ -59,7 +59,7 @@
     <string name="hand_state_holding">Rasm qo\'lingizda. Juftlangan telefon tomon suring.</string>
     <string name="hand_state_near">Qabul qiluvchi yaqinida. Tashlash uchun qo\'lingizni oching.</string>
     <string name="hand_state_release">Qo\'lingizni ochiq tuting.</string>
-    <string name="hand_state_released">Qo\'yib yuborish aniqlandi. Bu ekrandan yuborish hali ulanmagan; Galereyadagi Imo-ishorasiz yuborish tugmasidan foydalaning.</string>
+    <string name="hand_state_released">Qo\'yib yuborish aniqlandi. Bu ekrandan yuborish hali ulanmagan; Galereyadagi Imo-ishorasiz yuborish (zaxira usul) tugmasidan foydalaning.</string>
     <string name="hand_state_cancelled">Bekor qilindi. Hech narsa yuborilmadi.</string>
     <string name="hand_state_lost">Qo\'l yo\'qoldi. Qo\'lingizni yana ko\'rsating.</string>
     <string name="settings_about">Ilova haqida</string>
@@ -91,5 +91,5 @@
     <string name="capability_model_unavailable">Mavjud emas: bu yig\'mada qo\'l kuzatish modeli yo\'q.</string>
     <string name="update_failed_download">Yangilanishni yuklab bo\'lmadi. Qayta urinib ko\'ring.</string>
     <string name="update_failed_rejected">Yuklab olingan yangilanish xavfsizlik tekshiruvidan o\'tmadi va o\'chirildi.</string>
-    <string name="hand_unsupported_hint">Galereyadagi Imo-ishorasiz yuborish orqali rasmlarni baribir yuborishingiz mumkin.</string>
+    <string name="hand_unsupported_hint">Galereyadagi Imo-ishorasiz yuborish (zaxira usul) orqali rasmlarni baribir yuborishingiz mumkin.</string>
 </resources>

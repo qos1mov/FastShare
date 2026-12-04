@@ -39,7 +39,7 @@
     <string name="gallery_long_press_hint">Long-press a photo to send it</string>
     <string name="gallery_choose_receiver">Send to</string>
     <string name="gallery_no_receiver">Pair a phone first on the Devices tab</string>
-    <string name="gallery_send_without_gesture">Send without gesture</string>
+    <string name="gallery_send_without_gesture">Send without gesture (fallback)</string>
     <string name="gallery_sending">Sending to %1$s</string>
     <string name="gallery_sent">Sent to %1$s. Waiting for them to accept.</string>
     <string name="gallery_already_sending">This photo is already being sent</string>
@@ -60,7 +60,7 @@
     <string name="hand_state_holding">Holding the photo. Move toward the paired phone.</string>
     <string name="hand_state_near">Near the receiver. Open your hand to drop.</string>
     <string name="hand_state_release">Keep your hand open.</string>
-    <string name="hand_state_released">Release detected. Sending from this screen is not connected yet; use Send without gesture in the Gallery.</string>
+    <string name="hand_state_released">Release detected. Sending from this screen is not connected yet; use the Send without gesture fallback in the Gallery.</string>
     <string name="hand_state_cancelled">Cancelled. Nothing was sent.</string>
     <string name="hand_state_lost">Hand lost. Show your hand again.</string>
     <string name="settings_about">About</string>
@@ -92,5 +92,5 @@
     <string name="capability_model_unavailable">Not available: the hand tracking model is missing from this build.</string>
     <string name="update_failed_download">The update could not be downloaded. Try again.</string>
     <string name="update_failed_rejected">The downloaded update failed its security check and was deleted.</string>
-    <string name="hand_unsupported_hint">You can still send photos from the Gallery with Send without gesture.</string>
+    <string name="hand_unsupported_hint">You can still send photos from the Gallery with the Send without gesture fallback.</string>
 </resources>
