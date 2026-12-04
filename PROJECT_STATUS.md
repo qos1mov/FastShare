@@ -5,7 +5,7 @@ This file exists for session recovery. Detailed status: `docs/PROJECT_STATUS.md`
 - Baseline commit: `ce2f8ed`. All later work is local commits on main; nothing is pushed yet.
 - Latest commits this session: 419af72, 8a5908f, 83a9ebd, fbff836.
 - Push identity: gh account `mrdevs2011` has push and admin on qos1mov/FastShare.
-- Current stage: Stage 6, ktlint.
+- Current stage: Stage 7, ci.yml rewrite with SHA-pinned actions and release.yml (actionlint to /tmp). Then Stage 8 docs, Stage 9 self-review, Stage 10 final verification, push and green CI. Nothing pushed yet.
 - Measured 2026-12-04: Android 178 unit tests, 0 failures; lint 0 errors, 35 warnings (7 UnusedResources). Backend 110 unit + 7 integration, ruff format, ruff check and mypy clean.
 - Backend env names: migrations read FASTSHARE_DATABASE_URL; integration tests read FASTSHARE_TEST_DATABASE_URL and FASTSHARE_TEST_REDIS_URL. Plain DATABASE_URL / REDIS_URL are not read.
 - Backend tools: call backend/.venv/bin/ruff, pytest, mypy and alembic by path; `source .venv/bin/activate` did not put them on PATH in the agent shell.
