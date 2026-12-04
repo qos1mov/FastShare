@@ -6,71 +6,391 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+defaults:
+  run:
+    shell: bash
+
+env:
+  PYTHON_VERSION: "3.14.9"
+  # pydantic-core and other PyO3 wheels need this on Python 3.14.
+  PYO3_USE_ABI3_FORWARD_COMPATIBILITY: "1"
+  JAVA_VERSION: "17"
+  # Pinned SHA-256 of hand_landmarker.task (see DownloadHandModel in android/app/build.gradle.kts).
+  HAND_MODEL_SHA: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
 
 jobs:
-  backend:
+  repo-validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
-      - name: Install dependencies
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Validate tracked files
+        run: python scripts/ci/repo_validate.py | tee "$RUNNER_TEMP/validate.txt"
+      - name: Summary
+        if: always()
         run: |
-          python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
-          pip install httpx
-      - name: Import and transfer smoke test
-        working-directory: backend
-        run: |
-          python -c "
-from fastapi.testclient import TestClient
-from app.main import app
-import hashlib
-c = TestClient(app)
-assert c.get('/health').status_code == 200
-r = c.post('/v1/devices/register', json={'name':'CI','platform':'android','app_version':'0.1.0'})
-assert r.status_code == 200
-token, did = r.json()['token'], r.json()['device_id']
-data = b'ci-test-bytes'
-digest = hashlib.sha256(data).hexdigest()
-tr = c.post('/v1/transfers', headers={'Authorization': f'Bearer {token}'}, json={
-  'source_device_id': did, 'filename': 'ci.jpg', 'mime_type': 'image/jpeg',
-  'size_bytes': len(data), 'checksum_sha256': digest
-})
-assert tr.status_code == 200
-tid = tr.json()['transfer_id']
-up = c.post(f'/v1/transfers/{tid}/upload', headers={'Authorization': f'Bearer {token}'},
-            files={'file': ('ci.jpg', data, 'image/jpeg')})
-assert up.status_code == 200
-dl = c.get(f'/v1/transfers/{tid}/download', headers={'Authorization': f'Bearer {token}'})
-assert dl.status_code == 200 and dl.content == data
-print('BACKEND_CI_OK')
-"
+          {
+            echo "### repo-validate"
+            echo "Result: ${{ job.status }}"
+            tail -n 1 "$RUNNER_TEMP/validate.txt" 2>/dev/null || echo "No output"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  android:
+  backend-format:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+      - name: ruff format --check
+        run: |
+          (cd backend && python -m ruff format --check .) | tee "$RUNNER_TEMP/format.txt"
+          python -m ruff format --check --config backend/pyproject.toml scripts/ci | tee -a "$RUNNER_TEMP/format.txt"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### backend-format"
+            echo "Result: ${{ job.status }}"
+            cat "$RUNNER_TEMP/format.txt" 2>/dev/null || echo "No output"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  backend-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+      - name: ruff check
+        run: |
+          (cd backend && python -m ruff check .) | tee "$RUNNER_TEMP/lint.txt"
+          python -m ruff check --config backend/pyproject.toml scripts/ci | tee -a "$RUNNER_TEMP/lint.txt"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### backend-lint"
+            echo "Result: ${{ job.status }}"
+            cat "$RUNNER_TEMP/lint.txt" 2>/dev/null || echo "No output"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  backend-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+      - name: mypy
+        run: |
+          (cd backend && python -m mypy app) | tee "$RUNNER_TEMP/mypy.txt"
+          python -m mypy --strict --python-version 3.12 scripts/ci/repo_validate.py | tee -a "$RUNNER_TEMP/mypy.txt"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### backend-typecheck"
+            echo "Result: ${{ job.status }}"
+            cat "$RUNNER_TEMP/mypy.txt" 2>/dev/null || echo "No output"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  backend-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+      - name: pytest
+        working-directory: backend
+        run: python -m pytest -q 2>&1 | tee "$RUNNER_TEMP/pytest.txt"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### backend-unit"
+            echo "Result: ${{ job.status }}"
+            tail -n 1 "$RUNNER_TEMP/pytest.txt" 2>/dev/null || echo "No output"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  backend-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fastshare
+          POSTGRES_DB: fastshare
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fastshare -d fastshare"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      FASTSHARE_DATABASE_URL: postgresql+asyncpg://fastshare@localhost:5432/fastshare
+      FASTSHARE_TEST_DATABASE_URL: postgresql+asyncpg://fastshare@localhost:5432/fastshare
+      FASTSHARE_TEST_REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+      - name: alembic upgrade head
+        working-directory: backend
+        run: python -m alembic upgrade head
+      - name: pytest -m integration
+        working-directory: backend
+        run: python -m pytest -q -m integration 2>&1 | tee "$RUNNER_TEMP/integration.txt"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### backend-integration"
+            echo "Result: ${{ job.status }}"
+            tail -n 1 "$RUNNER_TEMP/integration.txt" 2>/dev/null || echo "No output"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android-ktlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "17"
-      - uses: android-actions/setup-android@v3
-      - name: Grant execute
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: ktlintCheck
         working-directory: android
-        run: chmod +x gradlew
-      - name: Assemble debug
+        run: ./gradlew ktlintCheck --no-daemon
+      - name: Upload ktlint reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ktlint-reports
+          path: android/app/build/reports/ktlint/
+          if-no-files-found: ignore
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### android-ktlint"
+            echo "Result: ${{ job.status }}"
+            violations=$(cat android/app/build/reports/ktlint/*/*.txt 2>/dev/null | grep -c ':[0-9]*:[0-9]*:' || true)
+            echo "Violations: ${violations}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: lintDebug
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        run: ./gradlew lintDebug --no-daemon
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lint-report
+          path: android/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### android-lint"
+            echo "Result: ${{ job.status }}"
+            report=android/app/build/reports/lint-results-debug.xml
+            if [ -f "$report" ]; then
+              echo "Errors: $(grep -c 'severity=\"\(Error\|Fatal\)\"' "$report" || true)"
+              echo "Warnings: $(grep -c 'severity=\"Warning\"' "$report" || true)"
+            else
+              echo "No lint report"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Cache hand landmarker model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/fastshare
+          key: hand-model-${{ env.HAND_MODEL_SHA }}
+      - name: testDebugUnitTest
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --no-daemon
+      - name: Upload JUnit XML
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unit-junit
+          path: android/app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: ignore
+      - name: Summary
+        if: always()
+        run: |
+          dir=android/app/build/test-results/testDebugUnitTest
+          {
+            echo "### android-unit"
+            echo "Result: ${{ job.status }}"
+            if ls "$dir"/*.xml > /dev/null 2>&1; then
+              for attr in tests failures errors skipped; do
+                total=$(for f in "$dir"/*.xml; do grep -m1 -o "<testsuite [^>]*" "$f" | grep -o " ${attr}=\"[0-9]*\"" | grep -o '[0-9]*'; done | awk '{s+=$1} END {print s+0}')
+                echo "${attr}: ${total}"
+              done
+            else
+              echo "No JUnit XML"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android-assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Cache hand landmarker model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/fastshare
+          key: hand-model-${{ env.HAND_MODEL_SHA }}
+      - name: assembleDebug and minified assembleRelease (unsigned)
+        working-directory: android
+        run: ./gradlew assembleDebug assembleRelease --no-daemon
+      - name: Checksums
+        run: |
+          cd android/app/build/outputs/apk/debug
+          sha256sum app-debug.apk > app-debug.apk.sha256
+          cat app-debug.apk.sha256
+      - name: Upload debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+      - name: Upload R8 mapping
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-mapping
+          path: android/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### android-assemble"
+            echo "Result: ${{ job.status }}"
+            find android/app/build/outputs/apk -name '*.apk' -printf '%P %s bytes\n' 2>/dev/null || true
+            cat android/app/build/outputs/apk/debug/app-debug.apk.sha256 2>/dev/null || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apk-validate:
+    runs-on: ubuntu-latest
+    needs: android-assemble
+    steps:
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: build-tools;36.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-debug
+          path: apk
+      - name: Verify checksum
+        working-directory: apk
+        run: sha256sum -c app-debug.apk.sha256
+      - name: apksigner verify
+        working-directory: apk
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app-debug.apk | tee "$RUNNER_TEMP/certs.txt"
+      - name: aapt2 dump badging
+        working-directory: apk
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging app-debug.apk | tee "$RUNNER_TEMP/badging.txt"
+      - name: Native libraries and model
+        working-directory: apk
+        run: |
+          unzip -l app-debug.apk | grep -E 'lib/|hand_landmarker.task' | tee "$RUNNER_TEMP/contents.txt"
+          grep -q 'assets/hand_landmarker.task' "$RUNNER_TEMP/contents.txt"
+          grep -q 'lib/armeabi-v7a/' "$RUNNER_TEMP/contents.txt"
+          grep -q 'lib/arm64-v8a/' "$RUNNER_TEMP/contents.txt"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### apk-validate"
+            echo "Result: ${{ job.status }}"
+            grep -m1 '^package:' "$RUNNER_TEMP/badging.txt" 2>/dev/null || true
+            grep -m1 'certificate SHA-256' "$RUNNER_TEMP/certs.txt" 2>/dev/null || true
+            echo "ABIs: $(grep -o 'lib/[^/]*/' "$RUNNER_TEMP/contents.txt" 2>/dev/null | sort -u | tr '\n' ' ')"
+            cat apk/app-debug.apk.sha256 2>/dev/null || true
+          } >> "$GITHUB_STEP_SUMMARY"
