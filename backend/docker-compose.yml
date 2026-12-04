@@ -1,0 +1,9 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - upload_data:/tmp/fastshare_uploads
+volumes:
+  upload_data:
