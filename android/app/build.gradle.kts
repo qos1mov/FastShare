@@ -4,6 +4,21 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Base URLs per build type. Nothing is hardcoded in source; BuildConfig.API_BASE_URL is the only entry point.
+val debugBaseUrl: String = providers.gradleProperty("fastshareLocalUrl")
+    .orElse("http://10.0.2.2:8000/")
+    .get()
+val releaseBaseUrl: String = providers.gradleProperty("fastshareProdUrl")
+    .orElse(providers.environmentVariable("FASTSHARE_PROD_URL"))
+    .orElse("https://fastshare.invalid/")
+    .get()
+require(releaseBaseUrl.startsWith("https://")) {
+    "Release base URL must use https, got: $releaseBaseUrl"
+}
+require(debugBaseUrl.endsWith("/") && releaseBaseUrl.endsWith("/")) {
+    "Base URLs must end with '/'"
+}
+
 android {
     namespace = "com.fastshare.app"
     compileSdk = 36
@@ -25,6 +40,7 @@ android {
 
     buildTypes {
         release {
+            buildConfigField("String", "API_BASE_URL", "\"$releaseBaseUrl\"")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -32,6 +48,7 @@ android {
             )
         }
         debug {
+            buildConfigField("String", "API_BASE_URL", "\"$debugBaseUrl\"")
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
         }
