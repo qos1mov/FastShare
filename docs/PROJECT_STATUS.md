@@ -1,42 +1,23 @@
 # FastShare Project Status
 
-Last updated: 2026-12-04 (Stage A complete). Baseline commit: `ce2f8ed`.
+Last updated: 2026-12-04. Status categories are kept separate: a feature that is implemented and unit-tested is not claimed as device-tested.
 
-Status categories are kept separate and are never combined: Implemented, Unit-tested, Integration-tested, Emulator-tested, Physical-device-tested, Not verified, Blocked.
+| Area | Implemented | Unit-tested | Integration-tested | Physical-device-tested |
+|------|-------------|-------------|--------------------|------------------------|
+| Gesture state machine (Android, pure Kotlin) | Yes | Yes (51 tests) | n/a | Not verified |
+| Backend config profiles (dev/test/prod refuses insecure) | Yes | Yes | n/a | n/a |
+| Device registration, hashed opaque tokens, rotate/revoke, rate limits | Yes | Yes (17 tests) | Yes (Postgres) | n/a |
+| Pairing codes and paired-only device list | Yes | Yes | Yes (Postgres) | Not verified |
+| Target-bound transfers, server state machine, streamed upload checks, single-use grants | Yes | Yes (41 tests) | Yes (Postgres) | Not verified |
+| Authenticated WebSocket signaling | Yes | Yes (17 tests) | No | Not verified |
+| API contract fixtures (`shared/contract/`) | Yes | Yes (19 fixtures) | n/a | n/a |
+| PostgreSQL / Redis stores, Alembic migration | Yes | n/a | Yes (7 tests, upgrade/check/roundtrip) | n/a |
+| S3 blob store | Yes | No | No (no S3 endpoint available) | n/a |
+| Android networking, identity, streaming transfer | No | No | No | Not verified |
+| CameraX + MediaPipe hand tracking | No | No | No | Not verified |
+| Paired cross-device drop | Backend groundwork only | No | No | Not verified |
+| Update system | Backend endpoint only | No | No | Not verified |
+| UI, uz/en localization, accessibility | No | No | No | Not verified |
+| CI workflow | Broken baseline (YAML parse error, obsolete sdkmanager step) | n/a | n/a | n/a |
 
-## Baseline measurements (Stage A)
-
-| Check | Result |
-|-------|--------|
-| `./gradlew testDebugUnitTest` | 6 tests, 3 failed (GestureStateMachineTest) |
-| `./gradlew lintDebug` | 0 errors, 33 warnings |
-| `./gradlew assembleDebug` | Success, app-debug.apk 21,099,494 bytes |
-| `./gradlew assembleRelease` | Not run yet |
-| Backend import (`import app.main`) | OK on Python 3.14.9 |
-| Backend tests | None exist |
-| CI (last 10 runs on main) | All failed (workflow YAML parse error; setup-android `sdkmanager tools` exit 1) |
-| Physical devices | None attached (`adb devices` empty) |
-
-## Dependency drift
-
-The backend venv has fastapi 0.165.1, pydantic 2.14.4 and starlette 1.10.0 installed. `backend/requirements.txt` pins fastapi 0.115.6 and pydantic 2.10.3. The pins are to be reconciled in Stage F1.
-
-## Feature status
-
-| Feature | Status |
-|---------|--------|
-| Gallery (MediaStore read) | Implemented (no pagination, no partial-access handling); Not verified on device |
-| Device registration | Implemented (insecure: raw token, no expiry); Not verified |
-| Presence / heartbeat | Implemented (poll loop); Not verified |
-| Transfer upload | Implemented (full-file readBytes); Not verified |
-| Transfer download and save | Implemented (no checksum, new client per call); Not verified |
-| Receiver authorization | Broken (unbound transfers claimable, see audit S5/S6) |
-| GestureStateMachine | Implemented with defects G1-G7; Unit tests failing |
-| CameraX pipeline | Not implemented |
-| MediaPipe hand tracking | Not implemented (dependency commented out) |
-| Cross-device spatial drop | Not implemented |
-| Update system | Not implemented (version endpoint only) |
-| Localization (uz/en) | Not implemented |
-| Signed release | Blocked (no signing secrets) |
-
-See `docs/PROJECT_AUDIT.md` for every defect with its file and line.
+Nothing has been pushed to origin main yet. Measured numbers live in `docs/TESTING.md`.
