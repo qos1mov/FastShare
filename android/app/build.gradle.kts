@@ -158,8 +158,11 @@ tasks.withType<Test>().configureEach {
 // SHA-256 and cached in the Gradle user home. It is never committed to the repository.
 abstract class DownloadHandModel : DefaultTask() {
     @get:Input abstract val url: Property<String>
+
     @get:Input abstract val sha256: Property<String>
+
     @get:Internal abstract val cacheDir: DirectoryProperty
+
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     private fun digest(f: File): String {

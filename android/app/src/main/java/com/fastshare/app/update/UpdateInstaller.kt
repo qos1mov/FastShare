@@ -9,12 +9,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 
 /** Facts read from an APK file and from the installed app, for [UpdateVerifier] to judge. */
-data class ArchiveFacts(
-    val sha256: String,
-    val packageName: String?,
-    val versionCode: Long,
-    val certDigests: Set<String>,
-)
+data class ArchiveFacts(val sha256: String, val packageName: String?, val versionCode: Long, val certDigests: Set<String>)
 
 /** Reads signing certificate digests and identity without installing anything. */
 interface PackageFacts {
@@ -35,8 +30,7 @@ class AndroidPackageFacts(private val context: Context) : PackageFacts {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
     }
 
-    override fun installedCertDigests(): Set<String> =
-        digestsOf(pm.getPackageInfo(context.packageName, signingFlags()))
+    override fun installedCertDigests(): Set<String> = digestsOf(pm.getPackageInfo(context.packageName, signingFlags()))
 
     @Suppress("DEPRECATION")
     override fun archiveFacts(apk: File, sha256: String): ArchiveFacts {
@@ -47,9 +41,11 @@ class AndroidPackageFacts(private val context: Context) : PackageFacts {
     }
 
     @Suppress("DEPRECATION")
-    private fun signingFlags(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES
-        else PackageManager.GET_SIGNATURES
+    private fun signingFlags(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        PackageManager.GET_SIGNING_CERTIFICATES
+    } else {
+        PackageManager.GET_SIGNATURES
+    }
 
     @Suppress("DEPRECATION")
     private fun digestsOf(info: android.content.pm.PackageInfo): Set<String> {
@@ -112,7 +108,7 @@ object UpdateVerification {
             archiveVersionCode = archive.versionCode,
             installedCertDigests = facts.installedCertDigests(),
             archiveCertDigests = archive.certDigests,
-            manifestCertSha256 = manifest.signingCertSha256,
+            manifestCertSha256 = manifest.signingCertSha256
         )
         if (result is VerifyResult.Rejected) {
             apk.delete()
@@ -128,10 +124,7 @@ object UpdateVerification {
  * The install itself always goes through a [PackageInstaller] session that the user
  * confirms; there is no silent install path.
  */
-class UpdateInstaller(
-    private val context: Context,
-    private val facts: PackageFacts = AndroidPackageFacts(context),
-) {
+class UpdateInstaller(private val context: Context, private val facts: PackageFacts = AndroidPackageFacts(context)) {
     /** Throws [UpdateRejectedException] when the APK does not match the installed app. */
     fun verify(apk: File, actualSha256: String, manifest: UpdateManifest): ArchiveFacts =
         UpdateVerification.verify(facts, apk, actualSha256, manifest)

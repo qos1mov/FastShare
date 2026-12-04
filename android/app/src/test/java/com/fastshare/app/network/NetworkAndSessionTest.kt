@@ -8,6 +8,9 @@ import com.fastshare.app.transfer.ChecksumMismatchException
 import com.fastshare.app.transfer.StreamSource
 import com.fastshare.app.transfer.StreamingRequestBody
 import com.fastshare.app.transfer.TransferIo
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -25,9 +28,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.security.MessageDigest
 
 class NetworkAndSessionTest {
     private lateinit var server: MockWebServer
@@ -191,7 +191,11 @@ class NetworkAndSessionTest {
         session.ensureRegistered()
         api.createTransfer("key-1", CreateTransferRequest("b", "p.png", "image/png", data.size.toLong(), sha))
         var sent = 0L
-        val body = StreamingRequestBody(StreamSource { ByteArrayInputStream(data) }, "image/png".toMediaType(), data.size.toLong()) { s, _ -> sent = s }
+        val body =
+            StreamingRequestBody(StreamSource { ByteArrayInputStream(data) }, "image/png".toMediaType(), data.size.toLong()) { s, _ ->
+                sent =
+                    s
+            }
         api.uploadContent("t1", body)
         server.takeRequest()
         assertEquals("key-1", server.takeRequest().getHeader("Idempotency-Key"))

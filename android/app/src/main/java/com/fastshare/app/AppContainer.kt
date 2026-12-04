@@ -24,7 +24,7 @@ class AppContainer(context: Context) {
 
     val session: DeviceSession = DeviceSession(
         storage = PrefsSessionStorage(appContext),
-        crypto = KeystoreCryptoStore(),
+        crypto = KeystoreCryptoStore()
     )
 
     val httpClient: OkHttpClient = NetworkModule.httpClient(session)

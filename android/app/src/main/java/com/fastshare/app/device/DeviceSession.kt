@@ -52,7 +52,7 @@ class DeviceSession(
     private val storage: SessionStorage,
     private val crypto: CryptoStore,
     private val deviceName: String = Build.MODEL ?: "Android",
-    private val appVersion: String = BuildConfig.VERSION_NAME,
+    private val appVersion: String = BuildConfig.VERSION_NAME
 ) : TokenProvider {
     private val lock = Mutex()
 

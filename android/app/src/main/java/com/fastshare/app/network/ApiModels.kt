@@ -5,41 +5,23 @@ import com.squareup.moshi.Json
 // Models for the backend /api/v1 schemas. Field names follow shared/contract/*.json,
 // which the contract tests parse, so a backend change that breaks the app fails a test.
 
-data class RegisterRequest(
-    val name: String,
-    val platform: String = "android",
-    @Json(name = "app_version") val appVersion: String,
-)
+data class RegisterRequest(val name: String, val platform: String = "android", @Json(name = "app_version") val appVersion: String)
 
 data class TokenResponse(
     @Json(name = "device_id") val deviceId: String,
     val token: String,
-    @Json(name = "expires_at") val expiresAt: String,
+    @Json(name = "expires_at") val expiresAt: String
 )
 
-data class HeartbeatResponse(
-    val online: Boolean,
-)
+data class HeartbeatResponse(val online: Boolean)
 
-data class PairingCodeResponse(
-    val code: String,
-    @Json(name = "expires_at") val expiresAt: String,
-)
+data class PairingCodeResponse(val code: String, @Json(name = "expires_at") val expiresAt: String)
 
-data class PairingClaimRequest(
-    val code: String,
-)
+data class PairingClaimRequest(val code: String)
 
-data class PairingClaimResponse(
-    @Json(name = "peer_device_id") val peerDeviceId: String,
-)
+data class PairingClaimResponse(@Json(name = "peer_device_id") val peerDeviceId: String)
 
-data class PeerDevice(
-    @Json(name = "device_id") val deviceId: String,
-    val name: String,
-    val platform: String,
-    val online: Boolean,
-)
+data class PeerDevice(@Json(name = "device_id") val deviceId: String, val name: String, val platform: String, val online: Boolean)
 
 data class CreateTransferRequest(
     @Json(name = "target_device_id") val targetDeviceId: String,
@@ -48,7 +30,7 @@ data class CreateTransferRequest(
     @Json(name = "size_bytes") val sizeBytes: Long,
     val sha256: String,
     // Held transfers wait at READY until the receiver's release gesture claims them.
-    val held: Boolean = false,
+    val held: Boolean = false
 )
 
 data class TransferView(
@@ -61,29 +43,21 @@ data class TransferView(
     val sha256: String,
     val state: String,
     @Json(name = "created_at") val createdAt: String,
-    @Json(name = "expires_at") val expiresAt: String,
+    @Json(name = "expires_at") val expiresAt: String
 )
 
 data class GrantResponse(
     @Json(name = "transfer_id") val transferId: String,
     val grant: String,
-    @Json(name = "expires_at") val expiresAt: String,
+    @Json(name = "expires_at") val expiresAt: String
 )
 
 /** Response of POST /api/v1/transfers/release: the claimed transfer and its single-use grant. */
-data class ReleaseResponse(
-    val transfer: TransferView,
-    val grant: String,
-    @Json(name = "expires_at") val expiresAt: String,
-)
+data class ReleaseResponse(val transfer: TransferView, val grant: String, @Json(name = "expires_at") val expiresAt: String)
 
-data class CompleteRequest(
-    val sha256: String,
-)
+data class CompleteRequest(val sha256: String)
 
-data class ErrorResponse(
-    val detail: String,
-)
+data class ErrorResponse(val detail: String)
 
 data class AppVersionInfo(
     val latestVersionCode: Int,
@@ -93,7 +67,7 @@ data class AppVersionInfo(
     val notes: String,
     val apkUrl: String?,
     val apkSha256: String?,
-    val signingCertSha256: String?,
+    val signingCertSha256: String?
 )
 
 /** Server-to-client WebSocket frames (see shared/contract/ws_*.json). */
@@ -106,5 +80,5 @@ data class WsServerFrame(
     @Json(name = "mime_type") val mimeType: String? = null,
     @Json(name = "size_bytes") val sizeBytes: Long? = null,
     val delivered: Boolean? = null,
-    val code: String? = null,
+    val code: String? = null
 )

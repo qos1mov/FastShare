@@ -22,10 +22,7 @@ sealed interface UpdateStatus {
  * that is not on the allowlist makes the update non-installable, so the UI can tell the
  * user to update manually instead of downloading from an untrusted host.
  */
-class UpdateChecker(
-    private val api: FastShareApi,
-    private val installedVersionCode: Long,
-) {
+class UpdateChecker(private val api: FastShareApi, private val installedVersionCode: Long) {
     suspend fun check(): UpdateStatus {
         val info = try {
             api.appVersion()
@@ -50,9 +47,8 @@ fun AppVersionInfo.toManifest(): UpdateManifest = UpdateManifest(
     mandatory = mandatory,
     apkUrl = apkUrl,
     apkSha256 = apkSha256,
-    signingCertSha256 = signingCertSha256,
+    signingCertSha256 = signingCertSha256
 )
 
 /** An update can only be downloaded in-app with an allowlisted URL and a declared hash. */
-fun UpdateManifest.isInstallable(): Boolean =
-    UpdateVerifier.isAllowedApkUrl(apkUrl) && !apkSha256.isNullOrBlank()
+fun UpdateManifest.isInstallable(): Boolean = UpdateVerifier.isAllowedApkUrl(apkUrl) && !apkSha256.isNullOrBlank()

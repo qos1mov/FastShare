@@ -1,6 +1,7 @@
 package com.fastshare.app.drop
 
 import com.fastshare.app.gesture.GestureState
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -8,7 +9,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 class ReceiverReleaseDetectorTest {
     private fun feed(d: ReceiverReleaseDetector, start: Long, vararg poses: HandPose): List<Boolean> =

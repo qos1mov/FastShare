@@ -40,7 +40,7 @@ object TransferIo {
         expectedSha256: String,
         expectedSize: Long,
         isCancelled: () -> Boolean = { false },
-        onProgress: (Long) -> Unit = {},
+        onProgress: (Long) -> Unit = {}
     ): Measured {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(BUFFER_BYTES)

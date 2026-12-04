@@ -21,7 +21,7 @@ object AndroidDeviceFacts {
             supportedAbis = Build.SUPPORTED_ABIS?.toList() ?: emptyList(),
             totalRamBytes = info.totalMem,
             hasFrontCamera = hasFront,
-            modelAvailable = modelPresent,
+            modelAvailable = modelPresent
         )
     }
 }

@@ -38,8 +38,7 @@ object UnsupportedApi : FastShareApi {
 
     override suspend fun pairedDevices(): List<PeerDevice> = fail("pairedDevices")
 
-    override suspend fun createTransfer(idempotencyKey: String, body: CreateTransferRequest): TransferView =
-        fail("createTransfer")
+    override suspend fun createTransfer(idempotencyKey: String, body: CreateTransferRequest): TransferView = fail("createTransfer")
 
     override suspend fun transfer(transferId: String): TransferView = fail("transfer")
 

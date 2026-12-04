@@ -42,9 +42,12 @@ class FrameStatsTest {
     @Test
     fun oldResultsLeaveTheWindow() {
         val s = FrameStats(windowMs = 1000)
-        s.onSubmit(1, 0); s.onResult(1, 0)
-        s.onSubmit(2, 100); s.onResult(2, 100)
-        s.onSubmit(3, 5000); s.onResult(3, 5000)
+        s.onSubmit(1, 0)
+        s.onResult(1, 0)
+        s.onSubmit(2, 100)
+        s.onResult(2, 100)
+        s.onSubmit(3, 5000)
+        s.onResult(3, 5000)
         assertNull(s.fps())
     }
 
@@ -63,7 +66,8 @@ class FrameStatsTest {
     @Test
     fun resetClears() {
         val s = FrameStats()
-        s.onSubmit(1, 0); s.onResult(1, 5)
+        s.onSubmit(1, 0)
+        s.onResult(1, 5)
         s.reset()
         assertNull(s.meanLatencyMs())
     }

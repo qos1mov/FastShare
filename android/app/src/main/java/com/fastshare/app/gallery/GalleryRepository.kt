@@ -10,13 +10,7 @@ import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-data class GalleryImage(
-    val id: Long,
-    val uri: Uri,
-    val displayName: String,
-    val mimeType: String,
-    val sizeBytes: Long,
-)
+data class GalleryImage(val id: Long, val uri: Uri, val displayName: String, val mimeType: String, val sizeBytes: Long)
 
 /**
  * Paged MediaStore reader. On API 30+ the page is requested with
@@ -31,7 +25,7 @@ class GalleryRepository(private val context: Context) {
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
             MediaStore.Images.Media.MIME_TYPE,
-            MediaStore.Images.Media.SIZE,
+            MediaStore.Images.Media.SIZE
         )
         val paged = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         val cursor = if (paged) {
@@ -61,8 +55,8 @@ class GalleryRepository(private val context: Context) {
                         uri = ContentUris.withAppendedId(collection, id),
                         displayName = c.getString(nameCol) ?: "photo_$id",
                         mimeType = c.getString(mimeCol) ?: "image/jpeg",
-                        sizeBytes = c.getLong(sizeCol),
-                    ),
+                        sizeBytes = c.getLong(sizeCol)
+                    )
                 )
             } while (result.size < limit && c.moveToNext())
         }

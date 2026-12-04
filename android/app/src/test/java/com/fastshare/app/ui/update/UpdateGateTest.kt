@@ -4,13 +4,13 @@ import com.fastshare.app.update.UpdateDecision
 import com.fastshare.app.update.UpdateManifest
 import com.fastshare.app.update.UpdateStatus
 import com.fastshare.app.update.UpdateVerifier
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 class UpdateGateTest {
     private fun manifest(latest: Long, min: Long, mandatory: Boolean) = UpdateManifest(
@@ -20,7 +20,7 @@ class UpdateGateTest {
         mandatory = mandatory,
         apkUrl = "https://github.com/qos1mov/FastShare/releases/download/v1.$latest/app.apk",
         apkSha256 = "a".repeat(64),
-        signingCertSha256 = null,
+        signingCertSha256 = null
     )
 
     /** Same mapping UpdateChecker applies, so the gate is tested from the real decision. */

@@ -49,22 +49,22 @@ fun UpdateScreen(
     onInstall: () -> Unit,
     onDismiss: (() -> Unit)?,
     notes: String = "",
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
             text = stringResource(if (required) R.string.update_required_title else R.string.update_available_title),
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall
         )
         Text(
             text = stringResource(R.string.update_version_line, manifest.latestVersionName),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium
         )
         if (notes.isNotBlank()) {
             Text(text = notes, style = MaterialTheme.typography.bodyMedium)
@@ -73,7 +73,7 @@ fun UpdateScreen(
             Text(
                 text = stringResource(R.string.update_manual_only),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
+                color = MaterialTheme.colorScheme.error
             )
         }
         when (progress) {
@@ -94,7 +94,7 @@ fun UpdateScreen(
                 Text(
                     text = stringResource(progress.messageRes),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    color = MaterialTheme.colorScheme.error
                 )
             UpdateProgress.Idle -> Unit
         }
@@ -112,7 +112,7 @@ fun UpdateScreen(
         Text(
             text = stringResource(R.string.update_privacy_note),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

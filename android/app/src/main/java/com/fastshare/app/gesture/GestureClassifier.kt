@@ -26,7 +26,7 @@ data class HandFeatures(
     val pinkyExtension: Double,
     /** Thumb tip to index tip distance divided by palm size. */
     val pinchRatio: Double,
-    val palmCenter: Landmark,
+    val palmCenter: Landmark
 ) {
     val openness: Double get() = (indexExtension + middleExtension + ringExtension + pinkyExtension) / 4.0
 
@@ -63,7 +63,7 @@ data class HandFeatures(
                 ringExtension = extension(l, 14, 16),
                 pinkyExtension = extension(l, 18, 20),
                 pinchRatio = dist(l[THUMB_TIP], l[INDEX_TIP]) / palmSize,
-                palmCenter = Landmark(cx, cy, cz),
+                palmCenter = Landmark(cx, cy, cz)
             )
         }
     }
@@ -78,7 +78,7 @@ data class ClassifierConfig(
     val fistExit: Double = 0.4,
     val pinchEnter: Double = 0.25,
     val pinchExit: Double = 0.35,
-    val minStableFrames: Int = 3,
+    val minStableFrames: Int = 3
 )
 
 /**
@@ -121,7 +121,9 @@ class GestureClassifier(private val config: ClassifierConfig = ClassifierConfig(
         val s = smoothed?.let { config.smoothing * f.openness + (1 - config.smoothing) * it } ?: f.openness
         smoothed = s
         val candidate = candidate(s, f.pinchRatio)
-        if (candidate == pending) pendingCount++ else {
+        if (candidate == pending) {
+            pendingCount++
+        } else {
             pending = candidate
             pendingCount = 1
         }

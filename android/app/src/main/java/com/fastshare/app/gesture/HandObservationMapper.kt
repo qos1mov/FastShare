@@ -31,7 +31,7 @@ fun interface HitTester {
 class HandObservationMapper(
     private val photoHit: HitTester = HitTester { _, _ -> null },
     private val receiverHit: HitTester = HitTester { _, _ -> null },
-    private val centerSmoothing: Double = 0.5,
+    private val centerSmoothing: Double = 0.5
 ) {
     init {
         require(centerSmoothing > 0.0 && centerSmoothing <= 1.0) { "centerSmoothing must be in (0, 1]" }
@@ -55,7 +55,7 @@ class HandObservationMapper(
             closedFistScore = 0f,
             fingerCountEstimate = 0,
             handCenterX = 0f,
-            handCenterY = 0f,
+            handCenterY = 0f
         )
     }
 
@@ -79,7 +79,7 @@ class HandObservationMapper(
             handCenterX = x,
             handCenterY = y,
             nearPhotoId = photoHit.hit(x, y),
-            nearReceiverId = receiverHit.hit(x, y),
+            nearReceiverId = receiverHit.hit(x, y)
         )
     }
 }

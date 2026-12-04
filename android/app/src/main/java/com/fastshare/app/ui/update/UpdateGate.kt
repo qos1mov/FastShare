@@ -71,7 +71,7 @@ fun UpdateGateHost(content: @Composable () -> Unit) {
             }
         },
         onDismiss = { dismissed = true },
-        content = content,
+        content = content
     )
 }
 
@@ -86,7 +86,7 @@ fun UpdateGateContent(
     progress: UpdateProgress,
     onInstall: (UpdateStatus.Available) -> Unit,
     onDismiss: () -> Unit,
-    content: @Composable () -> Unit,
+    content: @Composable () -> Unit
 ) {
     val update = when (gate) {
         is UpdateGate.Blocking -> gate.update
@@ -107,6 +107,6 @@ fun UpdateGateContent(
         installable = update.installable,
         progress = progress,
         onInstall = { onInstall(update) },
-        onDismiss = dismissActionFor(gate, onDismiss),
+        onDismiss = dismissActionFor(gate, onDismiss)
     )
 }

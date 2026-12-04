@@ -37,9 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -48,15 +48,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.fastshare.app.R
 import com.fastshare.app.appContainer
+import com.fastshare.app.camera.HandTrackingController
 import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.core.HandModeSupport
-import com.fastshare.app.ui.settings.labelRes
-import com.google.mediapipe.tasks.core.Delegate
-import com.fastshare.app.camera.HandTrackingController
 import com.fastshare.app.gesture.GestureState
 import com.fastshare.app.gesture.GestureStateMachine
 import com.fastshare.app.gesture.HandObservationMapper
 import com.fastshare.app.gesture.HitTester
+import com.fastshare.app.ui.settings.labelRes
+import com.google.mediapipe.tasks.core.Delegate
 
 private val CameraActive = Color(0xFFDC2626)
 
@@ -72,10 +72,7 @@ private const val PHOTO_ZONE_Y = 0.4f
  * analysed on this phone and never uploaded or recorded. Not verified on a physical phone yet.
  */
 @Composable
-fun HandTransferScreen(
-    selectedPhotoId: String? = null,
-    capability: CapabilityProfile = LocalContext.current.appContainer.capability,
-) {
+fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityProfile = LocalContext.current.appContainer.capability) {
     if (!capability.handModeAvailable) {
         HandModeUnavailable(capability)
         return
@@ -84,7 +81,7 @@ fun HandTransferScreen(
     val owner = LocalLifecycleOwner.current
     var hasCamera by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
     }
     var modeActive by rememberSaveable { mutableStateOf(false) }
@@ -102,7 +99,7 @@ fun HandTransferScreen(
     val controller = remember(selectedPhotoId) {
         val mapper = HandObservationMapper(
             photoHit = HitTester { _, y -> if (selectedPhotoId != null && y > PHOTO_ZONE_Y) selectedPhotoId else null },
-            receiverHit = HitTester { x, _ -> if (x > RECEIVER_EDGE_X) RECEIVER_ZONE_ID else null },
+            receiverHit = HitTester { x, _ -> if (x > RECEIVER_EDGE_X) RECEIVER_ZONE_ID else null }
         )
         HandTrackingController(
             context = context,
@@ -118,7 +115,7 @@ fun HandTransferScreen(
                     modeActive = false
                 }
             },
-            delegate = if (capability.useCpuDelegate) Delegate.CPU else Delegate.GPU,
+            delegate = if (capability.useCpuDelegate) Delegate.CPU else Delegate.GPU
         )
     }
 
@@ -143,18 +140,18 @@ fun HandTransferScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = stringResource(R.string.hand_transfer_mode),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f)
             )
             if (running) {
                 val label = stringResource(R.string.hand_camera_on)
                 Box(
                     Modifier.size(10.dp).clip(CircleShape).background(CameraActive)
-                        .semantics { contentDescription = label },
+                        .semantics { contentDescription = label }
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(label, style = MaterialTheme.typography.labelMedium)
@@ -163,7 +160,7 @@ fun HandTransferScreen(
 
         Box(
             modifier = Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center
         ) {
             if (running) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
@@ -171,7 +168,7 @@ fun HandTransferScreen(
                 Text(
                     text = stringResource(R.string.hand_privacy),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(16.dp)
                 )
             }
         }
@@ -186,7 +183,7 @@ fun HandTransferScreen(
             modeActive = modeActive,
             onGrantCamera = { cameraLauncher.launch(Manifest.permission.CAMERA) },
             onStart = { modeActive = true },
-            onStop = { modeActive = false },
+            onStop = { modeActive = false }
         )
     }
 }
@@ -204,34 +201,34 @@ fun HandStatusCard(
     onGrantCamera: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier.fillMaxWidth().padding(16.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = statusText(running, cameraError, selectedPhotoId, gestureState),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
             if (capability.support == HandModeSupport.DEGRADED) {
                 Text(
                     text = stringResource(capability.labelRes()),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             when {
                 !hasCamera -> Button(
                     onClick = onGrantCamera,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) { Text(stringResource(R.string.hand_grant_camera)) }
                 !modeActive -> Button(
                     onClick = onStart,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) { Text(stringResource(if (cameraError) R.string.action_retry else R.string.hand_start)) }
                 else -> OutlinedButton(
                     onClick = onStop,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) { Text(stringResource(R.string.hand_stop)) }
             }
         }
@@ -255,7 +252,7 @@ private fun statusText(running: Boolean, cameraError: Boolean, photo: String?, s
             GestureState.RELEASED -> R.string.hand_state_released
             GestureState.CANCELLED -> R.string.hand_state_cancelled
             GestureState.TRACKING_LOST -> R.string.hand_state_lost
-        },
+        }
     )
 }
 
@@ -264,13 +261,13 @@ private fun statusText(running: Boolean, cameraError: Boolean, photo: String?, s
 fun HandModeUnavailable(capability: CapabilityProfile, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(stringResource(R.string.hand_transfer_mode), style = MaterialTheme.typography.titleLarge)
         Text(
             text = stringResource(capability.labelRes()),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
+            color = MaterialTheme.colorScheme.error
         )
         Text(stringResource(R.string.hand_unsupported_hint), style = MaterialTheme.typography.bodyMedium)
     }

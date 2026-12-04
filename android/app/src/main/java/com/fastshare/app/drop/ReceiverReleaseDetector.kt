@@ -7,7 +7,7 @@ data class ReleaseDetectorConfig(
     val minClosedFrames: Int = 3,
     val minOpenFrames: Int = 3,
     val maxClosedToOpenGapMs: Long = 600L,
-    val cooldownMs: Long = 2000L,
+    val cooldownMs: Long = 2000L
 ) {
     init {
         require(minClosedFrames >= 1 && minOpenFrames >= 1) { "frame counts must be >= 1" }

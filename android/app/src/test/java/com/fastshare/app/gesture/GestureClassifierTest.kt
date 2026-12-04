@@ -1,9 +1,9 @@
 package com.fastshare.app.gesture
 
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.random.Random
 
 /** Synthetic landmark fixtures: wrist at the bottom, fingers pointing up when extended. */
 class GestureClassifierTest {
@@ -11,7 +11,7 @@ class GestureClassifierTest {
         Landmark(x, 0.60),
         Landmark(x, 0.50),
         Landmark(x, if (extended) 0.42 else 0.55),
-        Landmark(x, if (extended) 0.35 else 0.62),
+        Landmark(x, if (extended) 0.35 else 0.62)
     )
 
     private fun hand(
@@ -20,7 +20,7 @@ class GestureClassifierTest {
         ts: Long,
         score: Double = 0.95,
         jitter: Double = 0.0,
-        random: Random = Random(1),
+        random: Random = Random(1)
     ): HandFrame {
         val thumbTip = if (pinch) Landmark(0.38, 0.355) else Landmark(0.25, 0.55)
         val points = mutableListOf(
@@ -28,7 +28,7 @@ class GestureClassifierTest {
             Landmark(0.42, 0.72),
             Landmark(0.35, 0.66),
             Landmark(0.30, 0.60),
-            thumbTip,
+            thumbTip
         )
         listOf(0.38, 0.46, 0.54, 0.62).forEachIndexed { i, x -> points += finger(x, extended[i]) }
         val noisy = points.map { p ->

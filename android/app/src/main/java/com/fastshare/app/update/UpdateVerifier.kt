@@ -10,7 +10,7 @@ data class UpdateManifest(
     val mandatory: Boolean,
     val apkUrl: String?,
     val apkSha256: String?,
-    val signingCertSha256: String?,
+    val signingCertSha256: String?
 )
 
 enum class UpdateDecision { UP_TO_DATE, OPTIONAL, REQUIRED }
@@ -22,7 +22,7 @@ enum class RejectReason {
     NOT_NEWER,
     NO_SIGNATURES,
     CERT_MISMATCH,
-    MANIFEST_CERT_MISMATCH,
+    MANIFEST_CERT_MISMATCH
 }
 
 sealed interface VerifyResult {
@@ -74,7 +74,7 @@ object UpdateVerifier {
         archiveVersionCode: Long,
         installedCertDigests: Set<String>,
         archiveCertDigests: Set<String>,
-        manifestCertSha256: String?,
+        manifestCertSha256: String?
     ): VerifyResult {
         val expected = expectedSha256?.lowercase()
         if (expected == null || !SHA256.matches(expected)) return VerifyResult.Rejected(RejectReason.INVALID_EXPECTED_HASH)

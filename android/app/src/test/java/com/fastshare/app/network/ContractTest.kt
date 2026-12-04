@@ -2,12 +2,12 @@ package com.fastshare.app.network
 
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Types
+import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.io.File
 
 /** Every backend contract fixture must parse into the app's models, with no unknown fields. */
 class ContractTest {
@@ -22,7 +22,9 @@ class ContractTest {
             name == "app_version" -> strict(moshi.adapter(AppVersionInfo::class.java))
             name == "device_register" || name == "device_rotate" -> strict(moshi.adapter(TokenResponse::class.java))
             name == "device_heartbeat" -> strict(moshi.adapter(HeartbeatResponse::class.java))
-            name == "device_list" -> strict(moshi.adapter<List<PeerDevice>>(Types.newParameterizedType(List::class.java, PeerDevice::class.java)))
+            name == "device_list" -> strict(
+                moshi.adapter<List<PeerDevice>>(Types.newParameterizedType(List::class.java, PeerDevice::class.java))
+            )
             name == "pairing_code" -> strict(moshi.adapter(PairingCodeResponse::class.java))
             name == "pairing_claim" -> strict(moshi.adapter(PairingClaimResponse::class.java))
             name == "transfer_accept" -> strict(moshi.adapter(GrantResponse::class.java))

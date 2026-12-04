@@ -20,7 +20,7 @@ private val DarkColorScheme = darkColorScheme(
     secondary = Color(0xFF80CBC4),
     tertiary = Color(0xFFFFB74D),
     background = Color(0xFF121212),
-    surface = Color(0xFF1E1E1E),
+    surface = Color(0xFF1E1E1E)
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -28,15 +28,11 @@ private val LightColorScheme = lightColorScheme(
     secondary = Color(0xFF00897B),
     tertiary = Color(0xFFF57C00),
     background = Color(0xFFFAFAFA),
-    surface = Color(0xFFFFFFFF),
+    surface = Color(0xFFFFFFFF)
 )
 
 @Composable
-fun FastShareTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
+fun FastShareTheme(darkTheme: Boolean = isSystemInDarkTheme(), dynamicColor: Boolean = true, content: @Composable () -> Unit) {
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current

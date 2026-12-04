@@ -58,7 +58,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 }
             }
         },
-        modifier = modifier,
+        modifier = modifier
     )
 }
 
@@ -72,38 +72,38 @@ fun SettingsContent(
     checking: Boolean,
     result: UpdateStatus,
     onCheckUpdates: () -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
 
         Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleMedium)
         Text(
             text = stringResource(R.string.settings_version_line, versionName, versionCode),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium
         )
         Text(
             text = stringResource(R.string.settings_server_line, serverUrl),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium
         )
 
         Text(stringResource(R.string.settings_hand_mode), style = MaterialTheme.typography.titleMedium)
         Text(
             text = stringResource(capability.labelRes()),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium
         )
 
         Text(stringResource(R.string.settings_updates), style = MaterialTheme.typography.titleMedium)
         Button(
             onClick = onCheckUpdates,
             enabled = !checking,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) {
             Text(stringResource(R.string.settings_check_updates))
         }

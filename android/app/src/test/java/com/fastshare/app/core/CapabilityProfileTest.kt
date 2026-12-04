@@ -10,7 +10,7 @@ private fun facts(
     abis: List<String> = listOf("arm64-v8a", "armeabi-v7a"),
     ram: Long = 6_000_000_000L,
     front: Boolean = true,
-    model: Boolean = true,
+    model: Boolean = true
 ) = DeviceFacts(sdkInt, abis, ram, front, model)
 
 class CapabilityProfileTest {

@@ -41,9 +41,9 @@ import com.fastshare.app.appContainer
 import com.fastshare.app.device.SessionUnavailableException
 import com.fastshare.app.network.PairingClaimRequest
 import com.fastshare.app.network.PeerDevice
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
-import kotlin.coroutines.cancellation.CancellationException
 
 private sealed interface DevicesUi {
     data object Loading : DevicesUi
@@ -84,12 +84,12 @@ fun DevicesScreen() {
                 IconButton(onClick = { scope.launch { load() } }) {
                     Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
                 }
-            },
+            }
         )
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize()
         ) {
             item {
                 Card(Modifier.fillMaxWidth()) {
@@ -109,7 +109,7 @@ fun DevicesScreen() {
                                         pairMessage = R.string.error_network
                                     }
                                 }
-                            },
+                            }
                         ) { Text(stringResource(R.string.devices_show_code)) }
                         myCode?.let {
                             Text(stringResource(R.string.devices_your_code, it), style = MaterialTheme.typography.titleLarge)
@@ -119,7 +119,7 @@ fun DevicesScreen() {
                             onValueChange = { v -> codeInput = v.uppercase().filter { it.isLetterOrDigit() }.take(16) },
                             label = { Text(stringResource(R.string.devices_enter_code)) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth()
                         )
                         Button(
                             enabled = codeInput.length >= 6,
@@ -141,7 +141,7 @@ fun DevicesScreen() {
                                         R.string.error_network
                                     }
                                 }
-                            },
+                            }
                         ) { Text(stringResource(R.string.devices_pair_action)) }
                         pairMessage?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
                     }
@@ -166,7 +166,7 @@ fun DevicesScreen() {
                         Text(
                             stringResource(R.string.no_devices),
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(24.dp),
+                            modifier = Modifier.padding(24.dp)
                         )
                     }
                 } else {
@@ -179,9 +179,9 @@ fun DevicesScreen() {
                                 Text(
                                     stringResource(if (device.online) R.string.device_online else R.string.device_offline),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (device.online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    color = if (device.online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                                 )
-                            },
+                            }
                         )
                     }
                 }

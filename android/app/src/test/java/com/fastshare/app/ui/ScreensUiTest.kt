@@ -2,11 +2,12 @@ package com.fastshare.app.ui
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -31,7 +32,6 @@ import com.fastshare.app.ui.update.UpdateProgress
 import com.fastshare.app.ui.update.gateFor
 import com.fastshare.app.update.UpdateManifest
 import com.fastshare.app.update.UpdateStatus
-import androidx.compose.material3.Text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -75,7 +75,7 @@ class ScreensUiTest {
         mandatory = mandatory,
         apkUrl = "https://fastshare.invalid/app.apk",
         apkSha256 = "a".repeat(64),
-        signingCertSha256 = "b".repeat(64),
+        signingCertSha256 = "b".repeat(64)
     )
 
     @Test
@@ -126,7 +126,7 @@ class ScreensUiTest {
                 modeActive = true,
                 onGrantCamera = {},
                 onStart = {},
-                onStop = {},
+                onStop = {}
             )
         }
         rule.onNodeWithText(str(R.string.hand_state_holding)).assertIsDisplayed()
@@ -144,7 +144,7 @@ class ScreensUiTest {
                 progress = UpdateProgress.Idle,
                 onInstall = {},
                 onDismiss = {},
-                content = { Text("APP_CONTENT") },
+                content = { Text("APP_CONTENT") }
             )
         }
         rule.onNodeWithText(str(R.string.update_required_title)).assertIsDisplayed()
@@ -168,7 +168,7 @@ class ScreensUiTest {
                 progress = UpdateProgress.Idle,
                 onInstall = {},
                 onDismiss = {},
-                content = { Text("APP_CONTENT") },
+                content = { Text("APP_CONTENT") }
             )
         }
         rule.onNodeWithText(str(R.string.update_available_title)).assertIsDisplayed()
@@ -187,7 +187,7 @@ class ScreensUiTest {
                 capability = profile,
                 checking = false,
                 result = UpdateStatus.UpToDate,
-                onCheckUpdates = {},
+                onCheckUpdates = {}
             )
         }
         rule.onNodeWithText(str(R.string.settings_about)).assertExists()

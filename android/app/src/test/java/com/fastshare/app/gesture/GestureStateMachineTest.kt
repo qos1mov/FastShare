@@ -1,5 +1,6 @@
 package com.fastshare.app.gesture
 
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -8,7 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
-import kotlin.random.Random
 
 class GestureStateMachineTest {
 
@@ -22,7 +22,7 @@ class GestureStateMachineTest {
         minFramesForRelease = 2,
         minFramesForReceiverLoss = 2,
         minFramesForPhotoLoss = 2,
-        trackingLostTimeoutMs = TIMEOUT,
+        trackingLostTimeoutMs = TIMEOUT
     )
 
     private lateinit var sm: GestureStateMachine
@@ -41,7 +41,7 @@ class GestureStateMachineTest {
         open: Float = 0.2f,
         closed: Float = 0.2f,
         photo: String? = null,
-        receiver: String? = null,
+        receiver: String? = null
     ) = HandObservation(
         timestampMs = t,
         isHandPresent = present,
@@ -52,7 +52,7 @@ class GestureStateMachineTest {
         handCenterX = 0.5f,
         handCenterY = 0.5f,
         nearPhotoId = photo,
-        nearReceiverId = receiver,
+        nearReceiverId = receiver
     )
 
     private fun missing(t: Long) = obs(t, present = false, conf = 0f)
@@ -63,7 +63,7 @@ class GestureStateMachineTest {
         closed: Float = 0.2f,
         photo: String? = null,
         receiver: String? = null,
-        conf: Float = 0.9f,
+        conf: Float = 0.9f
     ): GestureState {
         now += STEP
         return sm.onObservation(obs(now, conf = conf, open = open, closed = closed, photo = photo, receiver = receiver))
@@ -509,8 +509,8 @@ class GestureStateMachineTest {
                             open = random.nextFloat(),
                             closed = random.nextFloat(),
                             photo = photos.random(random),
-                            receiver = receivers.random(random),
-                        ),
+                            receiver = receivers.random(random)
+                        )
                     )
                 }
                 val s = m.onEvent(event)
@@ -528,7 +528,7 @@ class GestureStateMachineTest {
             { GestureConfig(minFramesForGrab = 0) },
             { GestureConfig(minFramesForRelease = 0) },
             { GestureConfig(grabHysteresis = -0.1f) },
-            { GestureConfig(trackingLostTimeoutMs = 0L) },
+            { GestureConfig(trackingLostTimeoutMs = 0L) }
         ).forEach { build ->
             try {
                 build()

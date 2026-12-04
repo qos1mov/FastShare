@@ -7,6 +7,11 @@ import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.NetworkModule
 import com.fastshare.app.network.TransferView
 import io.mockk.mockk
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -23,11 +28,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.io.OutputStream
-import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
 
 /** Repository-level download tests: the pending entry is published only on a verified checksum. */
 class TransferRepositoryReceiveTest {
@@ -89,7 +89,7 @@ class TransferRepositoryReceiveTest {
     private val sha = TransferIo.hex(MessageDigest.getInstance("SHA-256").digest(data))
 
     private fun offer(sha256: String = sha): TransferView = requireNotNull(
-        NetworkModule.moshi.adapter(TransferView::class.java).fromJson(transferJson("offered", sha256)),
+        NetworkModule.moshi.adapter(TransferView::class.java).fromJson(transferJson("offered", sha256))
     )
 
     private fun transferJson(state: String, sha256: String) =
@@ -103,7 +103,9 @@ class TransferRepositoryReceiveTest {
         session = DeviceSession(MemoryStorage(), PlainCrypto, deviceName = "Test", appVersion = "1.0")
         api = NetworkModule.api(NetworkModule.httpClient(session, debug = false), server.url("/").toString())
         session.api = api
-        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"device_id":"d1","token":"tok","expires_at":"2027-01-01T00:00:00Z"}"""))
+        server.enqueue(
+            MockResponse().setResponseCode(201).setBody("""{"device_id":"d1","token":"tok","expires_at":"2027-01-01T00:00:00Z"}""")
+        )
         runBlocking { session.ensureRegistered() }
         server.takeRequest()
         media = FakeMedia()

@@ -2,10 +2,10 @@ package com.fastshare.app.ui
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -21,9 +21,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.fastshare.app.R
+import com.fastshare.app.ui.devices.DevicesScreen
 import com.fastshare.app.ui.gallery.GalleryScreen
 import com.fastshare.app.ui.handtransfer.HandTransferScreen
-import com.fastshare.app.ui.devices.DevicesScreen
 import com.fastshare.app.ui.settings.SettingsScreen
 import com.fastshare.app.ui.update.UpdateGateHost
 

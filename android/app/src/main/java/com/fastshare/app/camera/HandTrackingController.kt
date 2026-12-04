@@ -43,7 +43,7 @@ class HandTrackingController(
     private val mapper: HandObservationMapper,
     private val onObservation: (HandObservation) -> Unit,
     private val onError: (Throwable) -> Unit,
-    private val delegate: Delegate = Delegate.CPU,
+    private val delegate: Delegate = Delegate.CPU
 ) : DefaultLifecycleObserver {
 
     private var executor: ExecutorService? = null

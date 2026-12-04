@@ -7,6 +7,8 @@ import com.fastshare.app.network.CompleteRequest
 import com.fastshare.app.network.CreateTransferRequest
 import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.TransferView
+import java.io.InputStream
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -18,8 +20,6 @@ import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
 import okio.BufferedSink
-import java.io.InputStream
-import java.util.UUID
 
 /** Opens a fresh stream over the same content each time it is called. */
 fun interface StreamSource {
@@ -34,7 +34,7 @@ class StreamingRequestBody(
     private val source: StreamSource,
     private val mediaType: MediaType,
     private val length: Long,
-    private val onProgress: (sent: Long, total: Long) -> Unit = { _, _ -> },
+    private val onProgress: (sent: Long, total: Long) -> Unit = { _, _ -> }
 ) : RequestBody() {
     override fun contentType(): MediaType = mediaType
 
@@ -75,7 +75,7 @@ class TransferRepository(
     private val session: DeviceSession,
     private val resolver: ContentResolver,
     private val media: PendingMediaWriter = MediaStorePendingWriter(resolver),
-    private val maxUploadBytes: Long = 50L * 1024 * 1024,
+    private val maxUploadBytes: Long = 50L * 1024 * 1024
 ) {
     private val inFlightLock = Mutex()
     private val inFlight = mutableSetOf<String>()
@@ -85,7 +85,7 @@ class TransferRepository(
         targetDeviceId: String,
         displayName: String,
         mimeType: String,
-        onProgress: (Long, Long) -> Unit = { _, _ -> },
+        onProgress: (Long, Long) -> Unit = { _, _ -> }
     ): SendResult {
         val flightKey = "$imageUri->$targetDeviceId"
         val claimed = inFlightLock.withLock { inFlight.add(flightKey) }
@@ -104,8 +104,8 @@ class TransferRepository(
                             filename = TransferIo.sanitizeDisplayName(displayName),
                             mimeType = mimeType,
                             sizeBytes = measured.sizeBytes,
-                            sha256 = measured.sha256,
-                        ),
+                            sha256 = measured.sha256
+                        )
                     )
                 }
                 val body = StreamingRequestBody(source, mimeType.toMediaType(), measured.sizeBytes, onProgress)
@@ -140,7 +140,7 @@ class TransferRepository(
                         expectedSha256 = offer.sha256,
                         expectedSize = offer.sizeBytes,
                         isCancelled = { !ctx.isActive },
-                        onProgress = onProgress,
+                        onProgress = onProgress
                     )
                 }
             }

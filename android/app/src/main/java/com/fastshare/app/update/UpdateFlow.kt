@@ -6,16 +6,16 @@ import android.content.Intent
 import android.os.Build
 import com.fastshare.app.R
 import com.fastshare.app.ui.update.UpdateProgress
+import java.io.File
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Authenticator
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.io.FilterInputStream
-import java.io.IOException
-import java.io.InputStream
 
 /**
  * Download, verify and hand an update to the system installer.
@@ -27,7 +27,7 @@ import java.io.InputStream
 class UpdateFlow(
     private val context: Context,
     baseClient: OkHttpClient,
-    private val installer: UpdateInstaller = UpdateInstaller(context),
+    private val installer: UpdateInstaller = UpdateInstaller(context)
 ) {
     private val client: OkHttpClient = baseClient.newBuilder()
         .apply {

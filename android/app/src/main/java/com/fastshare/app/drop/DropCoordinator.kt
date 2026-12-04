@@ -51,7 +51,7 @@ class SourceDropCoordinator(
     private val scope: CoroutineScope,
     private val port: DropPort,
     private val receiverId: String,
-    private val emit: (DropEvent) -> Unit,
+    private val emit: (DropEvent) -> Unit
 ) {
     private var held: Deferred<String?>? = null
     private val jobs = mutableListOf<Job>()
@@ -123,11 +123,7 @@ class SourceDropCoordinator(
 }
 
 /** Receiver phone: one release call per detected gesture, never two at once. */
-class ReceiverDropCoordinator(
-    private val scope: CoroutineScope,
-    private val port: DropPort,
-    private val emit: (DropEvent) -> Unit,
-) {
+class ReceiverDropCoordinator(private val scope: CoroutineScope, private val port: DropPort, private val emit: (DropEvent) -> Unit) {
     private var inFlight: Job? = null
 
     fun onReleaseGesture() {

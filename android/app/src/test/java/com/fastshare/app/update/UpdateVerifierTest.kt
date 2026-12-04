@@ -17,7 +17,7 @@ class UpdateVerifierTest {
         archiveVersion: Long = 2,
         archiveCerts: Set<String> = setOf(cert),
         installedCerts: Set<String> = setOf(cert),
-        manifestCert: String? = cert,
+        manifestCert: String? = cert
     ) = UpdateVerifier.verifyArchive(expected, actual, pkg, archivePkg, 1, archiveVersion, installedCerts, archiveCerts, manifestCert)
 
     private fun manifest(latest: Long = 2, min: Long = 1, mandatory: Boolean = false) =
@@ -28,8 +28,7 @@ class UpdateVerifierTest {
     @Test fun colonSeparatedUppercaseCertMatches() =
         assertEquals(VerifyResult.Accepted, verify(manifestCert = cert.uppercase().chunked(2).joinToString(":")))
 
-    @Test fun wrongHashRejected() =
-        assertEquals(VerifyResult.Rejected(RejectReason.HASH_MISMATCH), verify(actual = "c".repeat(64)))
+    @Test fun wrongHashRejected() = assertEquals(VerifyResult.Rejected(RejectReason.HASH_MISMATCH), verify(actual = "c".repeat(64)))
 
     @Test fun missingOrMalformedExpectedHashRejected() {
         assertEquals(VerifyResult.Rejected(RejectReason.INVALID_EXPECTED_HASH), verify(expected = null))
@@ -46,14 +45,15 @@ class UpdateVerifierTest {
         assertEquals(VerifyResult.Rejected(RejectReason.NOT_NEWER), verify(archiveVersion = 0))
     }
 
-    @Test fun wrongCertRejected() =
-        assertEquals(VerifyResult.Rejected(RejectReason.CERT_MISMATCH), verify(archiveCerts = setOf("d".repeat(64))))
+    @Test fun wrongCertRejected() = assertEquals(
+        VerifyResult.Rejected(RejectReason.CERT_MISMATCH),
+        verify(archiveCerts = setOf("d".repeat(64)))
+    )
 
     @Test fun extraSignerRejected() =
         assertEquals(VerifyResult.Rejected(RejectReason.CERT_MISMATCH), verify(archiveCerts = setOf(cert, "d".repeat(64))))
 
-    @Test fun unsignedArchiveRejected() =
-        assertEquals(VerifyResult.Rejected(RejectReason.NO_SIGNATURES), verify(archiveCerts = emptySet()))
+    @Test fun unsignedArchiveRejected() = assertEquals(VerifyResult.Rejected(RejectReason.NO_SIGNATURES), verify(archiveCerts = emptySet()))
 
     @Test fun manifestCertDisagreeingRejected() =
         assertEquals(VerifyResult.Rejected(RejectReason.MANIFEST_CERT_MISMATCH), verify(manifestCert = "e".repeat(64)))
@@ -74,7 +74,7 @@ class UpdateVerifierTest {
             "https://github.com/other/repo/releases/download/v1/app.apk",
             "https://github.com/qos1mov/FastShare/releases/../../evil/app.apk",
             "https://github.com:8443/qos1mov/FastShare/releases/app.apk",
-            "not a url",
+            "not a url"
         ).forEach { assertFalse("accepted $it", UpdateVerifier.isAllowedApkUrl(it)) }
     }
 

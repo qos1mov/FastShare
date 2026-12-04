@@ -52,8 +52,8 @@ import com.fastshare.app.gallery.GalleryRepository
 import com.fastshare.app.network.PeerDevice
 import com.fastshare.app.transfer.FileTooLargeException
 import com.fastshare.app.transfer.SendResult
-import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
 
 enum class PhotoAccess { FULL, PARTIAL, DENIED }
 
@@ -71,7 +71,7 @@ private fun photoAccess(context: Context): PhotoAccess {
 private fun requestedPermissions(): Array<String> = when {
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> arrayOf(
         Manifest.permission.READ_MEDIA_IMAGES,
-        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
     )
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
     else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -183,7 +183,7 @@ fun GalleryScreen() {
                         else -> list.forEach { device ->
                             TextButton(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                onClick = { send(image, device) },
+                                onClick = { send(image, device) }
                             ) { Text(device.name) }
                         }
                     }
@@ -191,7 +191,7 @@ fun GalleryScreen() {
             },
             confirmButton = {
                 TextButton(onClick = { selected = null }) { Text(stringResource(R.string.action_cancel)) }
-            },
+            }
         )
     }
 
@@ -204,23 +204,23 @@ fun GalleryScreen() {
             title = stringResource(R.string.gallery_error),
             body = null,
             action = stringResource(R.string.action_retry),
-            onAction = { scope.launch { loadMore(reset = true) } },
+            onAction = { scope.launch { loadMore(reset = true) } }
         )
         images.isEmpty() -> GalleryEmpty(
             partial = access == PhotoAccess.PARTIAL,
-            onSelectMore = { launcher.launch(requestedPermissions()) },
+            onSelectMore = { launcher.launch(requestedPermissions()) }
         )
         else -> Column(Modifier.fillMaxSize()) {
             if (access == PhotoAccess.PARTIAL) {
                 TextButton(
                     modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp),
-                    onClick = { launcher.launch(requestedPermissions()) },
+                    onClick = { launcher.launch(requestedPermissions()) }
                 ) { Text(stringResource(R.string.gallery_partial_access) + " " + stringResource(R.string.action_select_more_photos)) }
             }
             Text(
                 status ?: stringResource(R.string.gallery_long_press_hint),
                 style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             LazyVerticalGrid(
                 state = gridState,
@@ -228,7 +228,7 @@ fun GalleryScreen() {
                 contentPadding = PaddingValues(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize()
             ) {
                 items(images, key = { it.id }) { image ->
                     AsyncImage(
@@ -240,8 +240,8 @@ fun GalleryScreen() {
                             .aspectRatio(1f)
                             .combinedClickable(
                                 onClick = {},
-                                onLongClick = { if (!sending) chooseReceiver(image) },
-                            ),
+                                onLongClick = { if (!sending) chooseReceiver(image) }
+                            )
                     )
                 }
             }
@@ -258,7 +258,7 @@ fun GalleryPermissionDenied(onGrant: () -> Unit) {
         title = stringResource(R.string.gallery_permission_title),
         body = stringResource(R.string.media_permission_rationale),
         action = stringResource(R.string.action_grant_permission),
-        onAction = onGrant,
+        onAction = onGrant
     )
 }
 
@@ -269,7 +269,7 @@ fun GalleryEmpty(partial: Boolean, onSelectMore: () -> Unit) {
         title = stringResource(R.string.gallery_empty),
         body = null,
         action = if (partial) stringResource(R.string.action_select_more_photos) else null,
-        onAction = onSelectMore,
+        onAction = onSelectMore
     )
 }
 

@@ -3,14 +3,14 @@ package com.fastshare.app.network
 import com.fastshare.app.BuildConfig
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /** Supplies the current bearer token, or null before registration. */
 fun interface TokenProvider {
@@ -40,7 +40,7 @@ class IdempotentRetryInterceptor(
     private val maxAttempts: Int = 3,
     private val baseDelayMs: Long = 250,
     private val maxDelayMs: Long = 2_000,
-    private val sleep: (Long) -> Unit = { Thread.sleep(it) },
+    private val sleep: (Long) -> Unit = { Thread.sleep(it) }
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -92,11 +92,10 @@ object NetworkModule {
         return builder.build()
     }
 
-    fun api(client: OkHttpClient, baseUrl: String = BuildConfig.API_BASE_URL): FastShareApi =
-        Retrofit.Builder()
-            .baseUrl(baseUrl)
-            .client(client)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
-            .build()
-            .create(FastShareApi::class.java)
+    fun api(client: OkHttpClient, baseUrl: String = BuildConfig.API_BASE_URL): FastShareApi = Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .client(client)
+        .addConverterFactory(MoshiConverterFactory.create(moshi))
+        .build()
+        .create(FastShareApi::class.java)
 }

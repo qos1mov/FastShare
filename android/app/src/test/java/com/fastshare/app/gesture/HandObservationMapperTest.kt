@@ -13,7 +13,7 @@ class HandObservationMapperTest {
             Landmark(0.42, 0.72),
             Landmark(0.35, 0.66),
             Landmark(0.30, 0.60),
-            Landmark(0.25, 0.55),
+            Landmark(0.25, 0.55)
         )
         for (x in listOf(0.38, 0.46, 0.54, 0.62)) {
             points += Landmark(x, 0.60)

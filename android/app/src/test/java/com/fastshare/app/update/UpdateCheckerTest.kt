@@ -2,40 +2,33 @@ package com.fastshare.app.update
 
 import com.fastshare.app.network.AppVersionInfo
 import com.fastshare.app.network.FastShareApi
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 private const val GOOD_URL = "https://github.com/qos1mov/FastShare/releases/download/v1/app.apk"
 
-private class FakeVersionApi(
-    private val info: AppVersionInfo? = null,
-    private val error: Exception? = null,
-) : FastShareApi by UnsupportedApi {
+private class FakeVersionApi(private val info: AppVersionInfo? = null, private val error: Exception? = null) :
+    FastShareApi by UnsupportedApi {
     override suspend fun appVersion(): AppVersionInfo {
         error?.let { throw it }
         return info!!
     }
 }
 
-private fun info(
-    latest: Int = 2,
-    min: Int = 1,
-    mandatory: Boolean = false,
-    url: String? = GOOD_URL,
-    sha: String? = "a".repeat(64),
-) = AppVersionInfo(
-    latestVersionCode = latest,
-    latestVersionName = "1.0.0",
-    minSupportedVersionCode = min,
-    mandatory = mandatory,
-    notes = "",
-    apkUrl = url,
-    apkSha256 = sha,
-    signingCertSha256 = "b".repeat(64),
-)
+private fun info(latest: Int = 2, min: Int = 1, mandatory: Boolean = false, url: String? = GOOD_URL, sha: String? = "a".repeat(64)) =
+    AppVersionInfo(
+        latestVersionCode = latest,
+        latestVersionName = "1.0.0",
+        minSupportedVersionCode = min,
+        mandatory = mandatory,
+        notes = "",
+        apkUrl = url,
+        apkSha256 = sha,
+        signingCertSha256 = "b".repeat(64)
+    )
 
 class UpdateCheckerTest {
     @Test

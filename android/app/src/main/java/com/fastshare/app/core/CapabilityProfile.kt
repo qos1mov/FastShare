@@ -15,7 +15,7 @@ enum class HandModeSupport {
     DEGRADED,
 
     /** Hand Mode is hidden or labelled unavailable. */
-    UNSUPPORTED,
+    UNSUPPORTED
 }
 
 /** Reasons a device cannot run the camera gesture, reported honestly in the UI. */
@@ -25,7 +25,7 @@ enum class UnsupportedReason {
     NO_FRONT_CAMERA,
     NOT_ENOUGH_MEMORY,
     ABI_UNSUPPORTED,
-    MODEL_UNAVAILABLE,
+    MODEL_UNAVAILABLE
 }
 
 /** Facts measured on the device; every field comes from a real API, never guessed. */
@@ -34,13 +34,10 @@ data class DeviceFacts(
     val supportedAbis: List<String>,
     val totalRamBytes: Long,
     val hasFrontCamera: Boolean,
-    val modelAvailable: Boolean,
+    val modelAvailable: Boolean
 )
 
-data class CapabilityProfile(
-    val support: HandModeSupport,
-    val reason: UnsupportedReason,
-) {
+data class CapabilityProfile(val support: HandModeSupport, val reason: UnsupportedReason) {
     val handModeAvailable: Boolean get() = support != HandModeSupport.UNSUPPORTED
 
     /** Degraded devices run the CPU delegate; MediaPipe GPU delegate is only for SUPPORTED. */

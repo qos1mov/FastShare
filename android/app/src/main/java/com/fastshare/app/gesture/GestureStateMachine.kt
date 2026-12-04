@@ -43,7 +43,7 @@ data class HandObservation(
     val handCenterX: Float,
     val handCenterY: Float,
     val nearPhotoId: String? = null,
-    val nearReceiverId: String? = null,
+    val nearReceiverId: String? = null
 )
 
 sealed interface GestureEvent {
@@ -67,7 +67,7 @@ data class GestureConfig(
     val minFramesForRelease: Int = 3,
     val minFramesForReceiverLoss: Int = 2,
     val minFramesForPhotoLoss: Int = 2,
-    val trackingLostTimeoutMs: Long = 800L,
+    val trackingLostTimeoutMs: Long = 800L
 ) {
     init {
         require(minConfidence in 0f..1f) { "minConfidence must be in 0..1" }
@@ -355,42 +355,42 @@ class GestureStateMachine(private val config: GestureConfig = GestureConfig()) {
             GestureState.HAND_DETECTED to setOf(
                 GestureState.APPROACHING_PHOTO,
                 GestureState.TRACKING_LOST,
-                GestureState.CANCELLED,
+                GestureState.CANCELLED
             ),
             GestureState.APPROACHING_PHOTO to setOf(
                 GestureState.HAND_DETECTED,
                 GestureState.GRAB_CONFIRMING,
                 GestureState.HOLDING,
                 GestureState.TRACKING_LOST,
-                GestureState.CANCELLED,
+                GestureState.CANCELLED
             ),
             GestureState.GRAB_CONFIRMING to setOf(
                 GestureState.APPROACHING_PHOTO,
                 GestureState.HAND_DETECTED,
                 GestureState.HOLDING,
                 GestureState.TRACKING_LOST,
-                GestureState.CANCELLED,
+                GestureState.CANCELLED
             ),
             GestureState.HOLDING to setOf(GestureState.NEAR_RECEIVER, GestureState.CANCELLED),
             GestureState.NEAR_RECEIVER to setOf(
                 GestureState.HOLDING,
                 GestureState.RELEASE_CONFIRMING,
                 GestureState.RELEASED,
-                GestureState.CANCELLED,
+                GestureState.CANCELLED
             ),
             GestureState.RELEASE_CONFIRMING to setOf(
                 GestureState.NEAR_RECEIVER,
                 GestureState.HOLDING,
                 GestureState.RELEASED,
-                GestureState.CANCELLED,
+                GestureState.CANCELLED
             ),
             GestureState.RELEASED to emptySet(),
             GestureState.CANCELLED to emptySet(),
             GestureState.TRACKING_LOST to setOf(
                 GestureState.HAND_DETECTED,
                 GestureState.APPROACHING_PHOTO,
-                GestureState.CANCELLED,
-            ),
+                GestureState.CANCELLED
+            )
         )
     }
 }

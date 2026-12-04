@@ -1,12 +1,12 @@
 package com.fastshare.app.update
 
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.File
-import java.security.MessageDigest
 
 private class FakeFacts(
     private val installedPkg: String = "com.fastshare.app",
@@ -14,13 +14,12 @@ private class FakeFacts(
     private val installedCerts: Set<String> = setOf("b".repeat(64)),
     private val archivePkg: String? = "com.fastshare.app",
     private val archiveCode: Long = 2,
-    private val archiveCerts: Set<String> = setOf("b".repeat(64)),
+    private val archiveCerts: Set<String> = setOf("b".repeat(64))
 ) : PackageFacts {
     override fun installedPackageName() = installedPkg
     override fun installedVersionCode() = installedCode
     override fun installedCertDigests() = installedCerts
-    override fun archiveFacts(apk: File, sha256: String) =
-        ArchiveFacts(sha256, archivePkg, archiveCode, archiveCerts)
+    override fun archiveFacts(apk: File, sha256: String) = ArchiveFacts(sha256, archivePkg, archiveCode, archiveCerts)
 }
 
 class UpdateDownloaderTest {
@@ -47,7 +46,7 @@ class UpdateDownloaderTest {
                 UpdateDownloader.streamToFile(
                     ByteArrayInputStream(ByteArray(500_000)),
                     target,
-                    isCancelled = { calls++ > 0 },
+                    isCancelled = { calls++ > 0 }
                 )
             }.exceptionOrNull()
             assertTrue(e is UpdateCancelledException)
@@ -61,16 +60,15 @@ class UpdateDownloaderTest {
 class UpdateVerificationTest {
     private val sha = "a".repeat(64)
 
-    private fun manifest(hash: String? = "a".repeat(64), cert: String? = "b".repeat(64)) =
-        UpdateManifest(
-            latestVersionCode = 2,
-            latestVersionName = "1.0.0",
-            minSupportedVersionCode = 1,
-            mandatory = false,
-            apkUrl = "https://github.com/qos1mov/FastShare/releases/download/v1/app.apk",
-            apkSha256 = hash,
-            signingCertSha256 = cert,
-        )
+    private fun manifest(hash: String? = "a".repeat(64), cert: String? = "b".repeat(64)) = UpdateManifest(
+        latestVersionCode = 2,
+        latestVersionName = "1.0.0",
+        minSupportedVersionCode = 1,
+        mandatory = false,
+        apkUrl = "https://github.com/qos1mov/FastShare/releases/download/v1/app.apk",
+        apkSha256 = hash,
+        signingCertSha256 = cert
+    )
 
     private fun tempApk(): File = File.createTempFile("fs-verify", ".apk").apply { writeBytes(ByteArray(16)) }
 
@@ -153,7 +151,7 @@ class UpdateVerificationTest {
         try {
             assertEquals(
                 RejectReason.INVALID_EXPECTED_HASH,
-                reasonOf(FakeFacts(), apk, sha, manifest(hash = null)),
+                reasonOf(FakeFacts(), apk, sha, manifest(hash = null))
             )
         } finally {
             apk.delete()
@@ -166,7 +164,7 @@ class UpdateVerificationTest {
         try {
             assertEquals(
                 RejectReason.MANIFEST_CERT_MISMATCH,
-                reasonOf(FakeFacts(), apk, sha, manifest(cert = "e".repeat(64))),
+                reasonOf(FakeFacts(), apk, sha, manifest(cert = "e".repeat(64)))
             )
         } finally {
             apk.delete()

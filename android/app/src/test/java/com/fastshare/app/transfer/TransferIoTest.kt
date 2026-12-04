@@ -1,11 +1,11 @@
 package com.fastshare.app.transfer
 
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
 class TransferIoTest {
     private val data = ByteArray(300_000) { (it % 251).toByte() }

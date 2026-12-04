@@ -38,20 +38,14 @@ interface FastShareApi {
     suspend fun pairedDevices(): List<PeerDevice>
 
     @POST("api/v1/transfers")
-    suspend fun createTransfer(
-        @Header("Idempotency-Key") idempotencyKey: String,
-        @Body body: CreateTransferRequest,
-    ): TransferView
+    suspend fun createTransfer(@Header("Idempotency-Key") idempotencyKey: String, @Body body: CreateTransferRequest): TransferView
 
     @GET("api/v1/transfers/{id}")
     suspend fun transfer(@Path("id") transferId: String): TransferView
 
     /** Streamed upload: the body is a RequestBody that reads the image in bounded chunks. */
     @PUT("api/v1/transfers/{id}/content")
-    suspend fun uploadContent(
-        @Path("id") transferId: String,
-        @Body content: RequestBody,
-    ): TransferView
+    suspend fun uploadContent(@Path("id") transferId: String, @Body content: RequestBody): TransferView
 
     /** Source side: the hand carrying a held photo left the frame; opens the correlation window. */
     @POST("api/v1/transfers/{id}/hand-left")
@@ -73,16 +67,10 @@ interface FastShareApi {
     /** Streamed download; requires the single-use grant returned by [accept]. */
     @Streaming
     @GET("api/v1/transfers/{id}/content")
-    suspend fun downloadContent(
-        @Path("id") transferId: String,
-        @Header("X-Download-Grant") grant: String,
-    ): ResponseBody
+    suspend fun downloadContent(@Path("id") transferId: String, @Header("X-Download-Grant") grant: String): ResponseBody
 
     @POST("api/v1/transfers/{id}/complete")
-    suspend fun complete(
-        @Path("id") transferId: String,
-        @Body body: CompleteRequest,
-    ): TransferView
+    suspend fun complete(@Path("id") transferId: String, @Body body: CompleteRequest): TransferView
 
     @GET("api/v1/app/version")
     suspend fun appVersion(): AppVersionInfo
