@@ -1,0 +1,48 @@
+# Android
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+bin/
+gen/
+out/
+
+# Keystores & secrets
+*.jks
+*.keystore
+local.properties
+secrets.properties
+.env
+.env.*
+
+# Backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.db
+*.sqlite3
+
+# IDE
+.idea/
+*.swp
+*.swo
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log
+logs/
