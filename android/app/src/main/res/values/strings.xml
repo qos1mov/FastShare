@@ -90,4 +90,7 @@
     <string name="capability_not_enough_memory">Not available: this phone does not have enough memory.</string>
     <string name="capability_abi_unsupported">Not available: this phone\'s processor is not supported.</string>
     <string name="capability_model_unavailable">Not available: the hand tracking model is missing from this build.</string>
+    <string name="update_failed_download">The update could not be downloaded. Try again.</string>
+    <string name="update_failed_rejected">The downloaded update failed its security check and was deleted.</string>
+    <string name="hand_unsupported_hint">You can still send photos from the Gallery with Send without gesture.</string>
 </resources>

@@ -25,6 +25,7 @@ import com.fastshare.app.ui.gallery.GalleryScreen
 import com.fastshare.app.ui.handtransfer.HandTransferScreen
 import com.fastshare.app.ui.devices.DevicesScreen
 import com.fastshare.app.ui.settings.SettingsScreen
+import com.fastshare.app.ui.update.UpdateGateHost
 
 sealed class Screen(val route: String, val titleRes: Int) {
     data object Gallery : Screen("gallery", R.string.gallery)
@@ -35,6 +36,11 @@ sealed class Screen(val route: String, val titleRes: Int) {
 
 @Composable
 fun FastShareAppRoot() {
+    UpdateGateHost { AppScaffold() }
+}
+
+@Composable
+private fun AppScaffold() {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination

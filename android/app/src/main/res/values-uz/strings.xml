@@ -89,4 +89,7 @@
     <string name="capability_not_enough_memory">Mavjud emas: telefonda xotira yetarli emas.</string>
     <string name="capability_abi_unsupported">Mavjud emas: telefon protsessori qo\'llab-quvvatlanmaydi.</string>
     <string name="capability_model_unavailable">Mavjud emas: bu yig\'mada qo\'l kuzatish modeli yo\'q.</string>
+    <string name="update_failed_download">Yangilanishni yuklab bo\'lmadi. Qayta urinib ko\'ring.</string>
+    <string name="update_failed_rejected">Yuklab olingan yangilanish xavfsizlik tekshiruvidan o\'tmadi va o\'chirildi.</string>
+    <string name="hand_unsupported_hint">Galereyadagi Imo-ishorasiz yuborish orqali rasmlarni baribir yuborishingiz mumkin.</string>
 </resources>

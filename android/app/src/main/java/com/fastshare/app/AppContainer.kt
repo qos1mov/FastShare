@@ -11,6 +11,7 @@ import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.NetworkModule
 import com.fastshare.app.transfer.TransferRepository
 import com.fastshare.app.update.UpdateChecker
+import com.fastshare.app.update.UpdateFlow
 import okhttp3.OkHttpClient
 
 /**
@@ -41,4 +42,7 @@ class AppContainer(context: Context) {
 
     /** A fresh checker per call; it compares the server manifest with the installed build. */
     fun updateChecker(): UpdateChecker = UpdateChecker(api, BuildConfig.VERSION_CODE.toLong())
+
+    /** Downloads, verifies and installs updates; shares the one client without its auth. */
+    val updates: UpdateFlow by lazy { UpdateFlow(appContext, httpClient) }
 }

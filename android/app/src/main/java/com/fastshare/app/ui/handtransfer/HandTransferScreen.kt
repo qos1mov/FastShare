@@ -47,6 +47,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.fastshare.app.R
+import com.fastshare.app.appContainer
+import com.fastshare.app.core.CapabilityProfile
+import com.fastshare.app.core.HandModeSupport
+import com.fastshare.app.ui.settings.labelRes
+import com.google.mediapipe.tasks.core.Delegate
 import com.fastshare.app.camera.HandTrackingController
 import com.fastshare.app.gesture.GestureState
 import com.fastshare.app.gesture.GestureStateMachine
@@ -67,7 +72,14 @@ private const val PHOTO_ZONE_Y = 0.4f
  * analysed on this phone and never uploaded or recorded. Not verified on a physical phone yet.
  */
 @Composable
-fun HandTransferScreen(selectedPhotoId: String? = null) {
+fun HandTransferScreen(
+    selectedPhotoId: String? = null,
+    capability: CapabilityProfile = LocalContext.current.appContainer.capability,
+) {
+    if (!capability.handModeAvailable) {
+        HandModeUnavailable(capability)
+        return
+    }
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var hasCamera by remember {
@@ -106,6 +118,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null) {
                     modeActive = false
                 }
             },
+            delegate = if (capability.useCpuDelegate) Delegate.CPU else Delegate.GPU,
         )
     }
 
@@ -170,6 +183,13 @@ fun HandTransferScreen(selectedPhotoId: String? = null) {
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
+                if (capability.support == HandModeSupport.DEGRADED) {
+                    Text(
+                        text = stringResource(capability.labelRes()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 when {
                     !hasCamera -> Button(
                         onClick = { cameraLauncher.launch(Manifest.permission.CAMERA) },
@@ -208,4 +228,21 @@ private fun statusText(running: Boolean, cameraError: Boolean, photo: String?, s
             GestureState.TRACKING_LOST -> R.string.hand_state_lost
         },
     )
+}
+
+/** Shown instead of the camera when this phone cannot run Hand Mode; the reason is stated. */
+@Composable
+fun HandModeUnavailable(capability: CapabilityProfile, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(stringResource(R.string.hand_transfer_mode), style = MaterialTheme.typography.titleLarge)
+        Text(
+            text = stringResource(capability.labelRes()),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+        Text(stringResource(R.string.hand_unsupported_hint), style = MaterialTheme.typography.bodyMedium)
+    }
 }

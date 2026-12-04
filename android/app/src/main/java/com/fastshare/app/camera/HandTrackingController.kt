@@ -116,10 +116,17 @@ class HandTrackingController(
         stop()
     }
 
-    private fun createLandmarker(): HandLandmarker {
+    /** GPU is tried only on SUPPORTED devices; if it cannot start, fall back to CPU. */
+    private fun createLandmarker(): HandLandmarker = try {
+        buildLandmarker(delegate)
+    } catch (e: Exception) {
+        if (delegate == Delegate.GPU) buildLandmarker(Delegate.CPU) else throw e
+    }
+
+    private fun buildLandmarker(useDelegate: Delegate): HandLandmarker {
         val base = BaseOptions.builder()
             .setModelAssetPath(MODEL_ASSET)
-            .setDelegate(delegate)
+            .setDelegate(useDelegate)
             .build()
         val options = HandLandmarker.HandLandmarkerOptions.builder()
             .setBaseOptions(base)
