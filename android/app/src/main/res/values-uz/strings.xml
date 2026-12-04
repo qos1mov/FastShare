@@ -47,4 +47,22 @@
     <string name="gallery_already_sending">Bu rasm allaqachon yuborilmoqda</string>
     <string name="gallery_too_large">Bu rasm yuborish uchun juda katta</string>
     <string name="photo_content_description">Rasm %1$s</string>
+    <string name="hand_camera_on">Kamera yoniq</string>
+    <string name="hand_privacy">Kamera kadrlari shu telefonda qayta ishlanadi, hech qachon yuklanmaydi va yozib olinmaydi.</string>
+    <string name="hand_start">Qo\'l bilan uzatishni boshlash</string>
+    <string name="hand_stop">To\'xtatish</string>
+    <string name="hand_grant_camera">Kameraga ruxsat berish</string>
+    <string name="hand_camera_error">Kamerani ishga tushirib bo\'lmadi.</string>
+    <string name="hand_no_photo">Avval Galereyada rasm tanlang, keyin qo\'lingizni ko\'rsating.</string>
+    <string name="hand_state_off">Qo\'l bilan uzatish o\'chiq.</string>
+    <string name="hand_state_idle">Qo\'lingizni old kameraga ko\'rsating.</string>
+    <string name="hand_state_hand">Qo\'l ko\'rindi.</string>
+    <string name="hand_state_approaching">Rasm ustida qo\'lingizni yuming.</string>
+    <string name="hand_state_grab">Qo\'lingizni yumiq tuting.</string>
+    <string name="hand_state_holding">Rasm qo\'lingizda. Juftlangan telefon tomon suring.</string>
+    <string name="hand_state_near">Qabul qiluvchi yaqinida. Tashlash uchun qo\'lingizni oching.</string>
+    <string name="hand_state_release">Qo\'lingizni ochiq tuting.</string>
+    <string name="hand_state_released">Qo\'yib yuborish aniqlandi. Bu ekrandan yuborish hali ulanmagan; Galereyadagi Imo-ishorasiz yuborish tugmasidan foydalaning.</string>
+    <string name="hand_state_cancelled">Bekor qilindi. Hech narsa yuborilmadi.</string>
+    <string name="hand_state_lost">Qo\'l yo\'qoldi. Qo\'lingizni yana ko\'rsating.</string>
 </resources>

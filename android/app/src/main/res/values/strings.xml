@@ -48,4 +48,22 @@
     <string name="gallery_already_sending">This photo is already being sent</string>
     <string name="gallery_too_large">This photo is too large to send</string>
     <string name="photo_content_description">Photo %1$s</string>
+    <string name="hand_camera_on">Camera on</string>
+    <string name="hand_privacy">Camera frames are processed on this phone and are never uploaded or recorded.</string>
+    <string name="hand_start">Start Hand Transfer Mode</string>
+    <string name="hand_stop">Stop</string>
+    <string name="hand_grant_camera">Allow camera</string>
+    <string name="hand_camera_error">The camera could not start.</string>
+    <string name="hand_no_photo">Choose a photo in the Gallery first, then show your hand.</string>
+    <string name="hand_state_off">Hand Transfer Mode is off.</string>
+    <string name="hand_state_idle">Show your hand to the front camera.</string>
+    <string name="hand_state_hand">Hand seen.</string>
+    <string name="hand_state_approaching">Close your hand over the photo.</string>
+    <string name="hand_state_grab">Keep your hand closed.</string>
+    <string name="hand_state_holding">Holding the photo. Move toward the paired phone.</string>
+    <string name="hand_state_near">Near the receiver. Open your hand to drop.</string>
+    <string name="hand_state_release">Keep your hand open.</string>
+    <string name="hand_state_released">Release detected. Sending from this screen is not connected yet; use Send without gesture in the Gallery.</string>
+    <string name="hand_state_cancelled">Cancelled. Nothing was sent.</string>
+    <string name="hand_state_lost">Hand lost. Show your hand again.</string>
 </resources>

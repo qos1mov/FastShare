@@ -4,144 +4,208 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.fastshare.app.R
+import com.fastshare.app.camera.HandTrackingController
 import com.fastshare.app.gesture.GestureState
+import com.fastshare.app.gesture.GestureStateMachine
+import com.fastshare.app.gesture.HandObservationMapper
+import com.fastshare.app.gesture.HitTester
+
+private val CameraActive = Color(0xFFDC2626)
+
+/** Receiver zone: the screen edge toward the paired phone (right side until calibration lands). */
+private const val RECEIVER_ZONE_ID = "receiver-edge"
+private const val RECEIVER_EDGE_X = 0.8f
+private const val PHOTO_ZONE_Y = 0.4f
 
 /**
- * Hand Transfer Mode UI.
+ * Hand Transfer Mode.
  *
- * MediaPipe CameraX pipeline is not yet wired. This screen exposes the product
- * state machine and permission flow honestly until CV integration lands.
+ * The camera runs only while the mode is on and the app is in the foreground. Frames are
+ * analysed on this phone and never uploaded or recorded. Not verified on a physical phone yet.
  */
 @Composable
-fun HandTransferScreen() {
+fun HandTransferScreen(selectedPhotoId: String? = null) {
     val context = LocalContext.current
-    var modeActive by remember { mutableStateOf(false) }
+    val owner = LocalLifecycleOwner.current
     var hasCamera by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA)
-                == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
         )
     }
+    var modeActive by rememberSaveable { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf(false) }
     var gestureState by remember { mutableStateOf(GestureState.IDLE) }
 
-    val cameraLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> hasCamera = granted }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasCamera = granted
+        if (granted) modeActive = true
+    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.hand_transfer_mode),
-            style = MaterialTheme.typography.titleLarge
+    val machine = remember { GestureStateMachine() }
+    val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+    val main = remember { ContextCompat.getMainExecutor(context) }
+    val controller = remember(selectedPhotoId) {
+        val mapper = HandObservationMapper(
+            photoHit = HitTester { _, y -> if (selectedPhotoId != null && y > PHOTO_ZONE_Y) selectedPhotoId else null },
+            receiverHit = HitTester { x, _ -> if (x > RECEIVER_EDGE_X) RECEIVER_ZONE_ID else null },
         )
-        Text(
-            text = "All camera frames stay on this device. Hand tracking uses on-device models when enabled.",
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Current state", style = MaterialTheme.typography.labelLarge)
-                Text(
-                    text = if (modeActive) gestureState.name else "MODE_OFF",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = when {
-                        !modeActive -> "Start Hand Transfer Mode to begin."
-                        !hasCamera -> "Camera permission required."
-                        gestureState == GestureState.IDLE -> "Show your hand to the front camera."
-                        else -> "Follow the gesture feedback."
-                    },
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
-
-        // Placeholder preview area (CameraX surface will replace this)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                if (modeActive && hasCamera)
-                    "Camera preview (MediaPipe pipeline pending)"
-                else
-                    "Camera idle"
-            )
-        }
-
-        if (!hasCamera) {
-            Button(onClick = { cameraLauncher.launch(Manifest.permission.CAMERA) }) {
-                Text("Grant camera permission")
-            }
-        }
-
-        if (!modeActive) {
-            Button(
-                onClick = {
-                    if (hasCamera) {
-                        modeActive = true
-                        gestureState = GestureState.IDLE
-                    } else {
-                        cameraLauncher.launch(Manifest.permission.CAMERA)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Start Hand Transfer Mode")
-            }
-        } else {
-            OutlinedButton(
-                onClick = {
+        HandTrackingController(
+            context = context,
+            lifecycleOwner = owner,
+            mapper = mapper,
+            onObservation = { obs ->
+                val s = machine.onObservation(obs)
+                main.execute { gestureState = s }
+            },
+            onError = {
+                main.execute {
+                    cameraError = true
                     modeActive = false
-                    gestureState = GestureState.IDLE
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Stop")
-            }
-        }
-
-        Text(
-            text = "Limitation: full five-finger grab + physical cross-device spatial alignment requires MediaPipe integration and multi-device calibration. Transfer still works via Gallery long-press + Devices.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.outline
+                }
+            },
         )
     }
+
+    // Leaving the foreground turns the mode off, so the camera never resumes on its own.
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) modeActive = false }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+
+    DisposableEffect(modeActive, hasCamera, controller) {
+        if (modeActive && hasCamera) {
+            machine.reset()
+            gestureState = GestureState.IDLE
+            cameraError = false
+            controller.start(previewView)
+        }
+        onDispose { controller.stop() }
+    }
+
+    val running = modeActive && hasCamera
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.hand_transfer_mode),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            if (running) {
+                val label = stringResource(R.string.hand_camera_on)
+                Box(
+                    Modifier.size(10.dp).clip(CircleShape).background(CameraActive)
+                        .semantics { contentDescription = label },
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(label, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+
+        Box(
+            modifier = Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (running) {
+                AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+            } else {
+                Text(
+                    text = stringResource(R.string.hand_privacy),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = statusText(running, cameraError, selectedPhotoId, gestureState),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                when {
+                    !hasCamera -> Button(
+                        onClick = { cameraLauncher.launch(Manifest.permission.CAMERA) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.hand_grant_camera)) }
+                    !modeActive -> Button(
+                        onClick = { modeActive = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(if (cameraError) R.string.action_retry else R.string.hand_start)) }
+                    else -> OutlinedButton(
+                        onClick = { modeActive = false },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.hand_stop)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun statusText(running: Boolean, cameraError: Boolean, photo: String?, state: GestureState): String = when {
+    cameraError -> stringResource(R.string.hand_camera_error)
+    !running -> stringResource(R.string.hand_state_off)
+    photo == null && state == GestureState.IDLE -> stringResource(R.string.hand_no_photo)
+    else -> stringResource(
+        when (state) {
+            GestureState.IDLE -> R.string.hand_state_idle
+            GestureState.HAND_DETECTED -> R.string.hand_state_hand
+            GestureState.APPROACHING_PHOTO -> R.string.hand_state_approaching
+            GestureState.GRAB_CONFIRMING -> R.string.hand_state_grab
+            GestureState.HOLDING -> R.string.hand_state_holding
+            GestureState.NEAR_RECEIVER -> R.string.hand_state_near
+            GestureState.RELEASE_CONFIRMING -> R.string.hand_state_release
+            GestureState.RELEASED -> R.string.hand_state_released
+            GestureState.CANCELLED -> R.string.hand_state_cancelled
+            GestureState.TRACKING_LOST -> R.string.hand_state_lost
+        },
+    )
 }
