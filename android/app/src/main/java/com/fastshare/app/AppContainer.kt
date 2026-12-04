@@ -1,6 +1,8 @@
 package com.fastshare.app
 
 import android.content.Context
+import com.fastshare.app.core.AndroidDeviceFacts
+import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.device.DeviceSession
 import com.fastshare.app.device.KeystoreCryptoStore
 import com.fastshare.app.device.PrefsSessionStorage
@@ -8,6 +10,7 @@ import com.fastshare.app.gallery.GalleryRepository
 import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.NetworkModule
 import com.fastshare.app.transfer.TransferRepository
+import com.fastshare.app.update.UpdateChecker
 import okhttp3.OkHttpClient
 
 /**
@@ -32,4 +35,10 @@ class AppContainer(context: Context) {
     val transfers: TransferRepository = TransferRepository(api, session, appContext.contentResolver)
 
     val gallery: GalleryRepository = GalleryRepository(appContext)
+
+    /** Measured once: whether this device runs Hand Transfer Mode fully, degraded or not at all. */
+    val capability: CapabilityProfile by lazy { CapabilityProfile.of(AndroidDeviceFacts.read(appContext)) }
+
+    /** A fresh checker per call; it compares the server manifest with the installed build. */
+    fun updateChecker(): UpdateChecker = UpdateChecker(api, BuildConfig.VERSION_CODE.toLong())
 }
