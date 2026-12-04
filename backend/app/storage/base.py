@@ -1,0 +1,124 @@
+"""Storage records and interfaces.
+
+Every backend (in-memory, PostgreSQL, Redis, S3) implements these Protocols, so
+the API layer never depends on a concrete store.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Protocol
+
+from app.domain.transfer_state import TransferState
+
+
+@dataclass
+class Device:
+    device_id: str
+    name: str
+    platform: str
+    app_version: str
+    created_at: datetime
+    revoked: bool = False
+
+
+@dataclass
+class TokenRecord:
+    token_hash: str
+    device_id: str
+    expires_at: datetime
+    revoked: bool = False
+
+
+@dataclass
+class PairingCode:
+    code: str
+    device_id: str
+    expires_at: datetime
+    used: bool = False
+
+
+@dataclass
+class Transfer:
+    transfer_id: str
+    source_device_id: str
+    target_device_id: str
+    display_name: str
+    mime_type: str
+    declared_size: int
+    declared_sha256: str
+    state: TransferState
+    created_at: datetime
+    expires_at: datetime
+    idempotency_key: str | None = None
+    blob_key: str | None = None
+    received_size: int = 0
+    updated_at: datetime | None = None
+
+
+@dataclass
+class DownloadGrant:
+    grant_hash: str
+    transfer_id: str
+    device_id: str
+    expires_at: datetime
+    used: bool = False
+
+
+@dataclass
+class Pairing:
+    device_a: str
+    device_b: str
+    created_at: datetime
+    extra: dict[str, str] = field(default_factory=dict)
+
+
+class DeviceRepo(Protocol):
+    async def add(self, device: Device) -> None: ...
+    async def get(self, device_id: str) -> Device | None: ...
+    async def revoke(self, device_id: str) -> None: ...
+
+
+class TokenRepo(Protocol):
+    async def add(self, record: TokenRecord) -> None: ...
+    async def get(self, token_hash: str) -> TokenRecord | None: ...
+    async def revoke_device(self, device_id: str) -> None: ...
+
+
+class PairingRepo(Protocol):
+    async def add_code(self, code: PairingCode) -> None: ...
+    async def consume_code(self, code: str, now: datetime) -> PairingCode | None: ...
+    async def pair(self, a: str, b: str, now: datetime) -> None: ...
+    async def is_paired(self, a: str, b: str) -> bool: ...
+    async def peers(self, device_id: str) -> list[str]: ...
+
+
+class TransferRepo(Protocol):
+    async def add(self, transfer: Transfer) -> Transfer: ...
+    async def get(self, transfer_id: str) -> Transfer | None: ...
+    async def find_by_idempotency(self, source_device_id: str, key: str) -> Transfer | None: ...
+    async def update(
+        self, transfer_id: str, mutate: Callable[[Transfer], Awaitable[None] | None]
+    ) -> Transfer: ...
+    async def list_expired(self, now: datetime) -> list[Transfer]: ...
+    async def add_grant(self, grant: DownloadGrant) -> None: ...
+    async def consume_grant(self, grant_hash: str, now: datetime) -> DownloadGrant | None: ...
+
+
+class PresenceStore(Protocol):
+    async def touch(self, device_id: str, ttl_seconds: int) -> None: ...
+    async def is_online(self, device_id: str) -> bool: ...
+    async def ping(self) -> bool: ...
+
+
+class BlobStore(Protocol):
+    async def put_stream(self, key: str, chunks: AsyncIterator[bytes]) -> int: ...
+    def open_stream(self, key: str) -> AsyncIterator[bytes]: ...
+    async def delete(self, key: str) -> None: ...
+    async def ping(self) -> bool: ...
+
+
+class NotFound(Exception):
+    pass

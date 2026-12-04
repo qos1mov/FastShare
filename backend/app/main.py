@@ -1,111 +1,109 @@
-"""
-FastShare Backend
-Device registration, presence, transfer sessions, signaling.
-"""
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+"""FastShare backend: device identity, pairing, transfers and signaling."""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import devices, transfers
-from app.services.store import store
-import json
+from fastapi.responses import JSONResponse
 
-app = FastAPI(
-    title="FastShare API",
-    version="0.1.0",
-    description="Backend for FastShare cross-device photo transfer",
-)
+from app.api.v1 import app_version, devices, transfers, ws
+from app.cleanup import cleanup_loop
+from app.config import Profile, Settings, get_settings
+from app.container import Container, build_container
+from app.logging_config import configure_logging
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+log = logging.getLogger("fastshare")
 
-app.include_router(devices.router)
-app.include_router(transfers.router)
-
-# Simple in-memory WS connections: device_id -> WebSocket
-ws_clients: dict[str, WebSocket] = {}
+API_VERSION = "1.0.0"
 
 
-@app.get("/health")
-async def health():
-    return {"status": "ok", "service": "fastshare-backend", "version": "0.1.0"}
+def create_app(settings: Settings | None = None, container: Container | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    if settings.profile is not Profile.TEST:
+        configure_logging(settings.debug)
+    resolved = container or build_container(settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        stop = asyncio.Event()
+        task = asyncio.create_task(cleanup_loop(resolved, stop))
+        log.info("startup", extra={"path": settings.profile.value})
+        try:
+            yield
+        finally:
+            stop.set()
+            try:
+                await asyncio.wait_for(task, timeout=10)
+            except TimeoutError:
+                task.cancel()
+            for close in resolved.closers:
+                try:
+                    result = close()
+                    if inspect.isawaitable(result):
+                        await result
+                except Exception:
+                    log.exception("shutdown close failed")
+            log.info("shutdown complete")
+
+    is_prod = settings.profile is Profile.PROD
+    app = FastAPI(
+        title="FastShare API",
+        version=API_VERSION,
+        lifespan=lifespan,
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None,
+        openapi_url=None if is_prod else "/openapi.json",
+    )
+    app.state.container = resolved
+    app.state.hub = ws.ConnectionHub()
+
+    if settings.cors_origins:
+        # Bearer tokens are sent in headers, never cookies, so credentials stay off.
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(settings.cors_origins),
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "PUT"],
+            allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Download-Grant"],
+        )
+
+    app.include_router(devices.router)
+    app.include_router(transfers.router)
+    app.include_router(app_version.router)
+    app.include_router(ws.router)
+
+    @app.get("/healthz", tags=["health"])
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/readyz", tags=["health"])
+    async def readyz() -> JSONResponse:
+        checks: dict[str, bool] = {}
+
+        async def run(name: str, probe: object) -> None:
+            try:
+                result = probe() if callable(probe) else probe
+                if inspect.isawaitable(result):
+                    result = await result
+                checks[name] = bool(result)
+            except Exception:
+                log.exception("readiness probe failed", extra={"path": name})
+                checks[name] = False
+
+        await run("blob_store", resolved.blobs.ping)
+        await run("presence", resolved.presence.ping)
+        if resolved.db_ping is not None:
+            await run("database", resolved.db_ping)
+        ok = all(checks.values())
+        return JSONResponse({"status": "ok" if ok else "unavailable", "checks": checks}, status_code=200 if ok else 503)
+
+    return app
 
 
-@app.get("/v1/version")
-async def version():
-    return {
-        "api_version": "v1",
-        "min_android_version_code": 1,
-        "latest_android_version_code": 1,
-        "latest_android_version_name": "0.1.0",
-        "mandatory_update": False,
-    }
-
-
-@app.websocket("/v1/ws")
-async def websocket_endpoint(websocket: WebSocket):
-    await websocket.accept()
-    device_id: str | None = None
-    try:
-        # First message must be auth: {"type":"auth","token":"..."}
-        raw = await websocket.receive_text()
-        msg = json.loads(raw)
-        if msg.get("type") != "auth" or not msg.get("token"):
-            await websocket.close(code=4001)
-            return
-        device_id = store.get_device_id_by_token(msg["token"])
-        if not device_id:
-            await websocket.close(code=4001)
-            return
-        ws_clients[device_id] = websocket
-        store.heartbeat(device_id)
-        await websocket.send_json({"type": "auth_ok", "device_id": device_id})
-
-        while True:
-            data = await websocket.receive_text()
-            payload = json.loads(data)
-            msg_type = payload.get("type")
-
-            if msg_type == "heartbeat":
-                store.heartbeat(device_id)
-                await websocket.send_json({"type": "heartbeat_ack"})
-
-            elif msg_type == "drag_state":
-                # Broadcast drag state to target or all online peers
-                target = payload.get("target_device_id")
-                event = {
-                    "type": "drag_state",
-                    "source_device_id": device_id,
-                    "state": payload.get("state"),
-                    "photo_id": payload.get("photo_id"),
-                }
-                if target and target in ws_clients:
-                    await ws_clients[target].send_json(event)
-                else:
-                    for did, ws in list(ws_clients.items()):
-                        if did != device_id:
-                            try:
-                                await ws.send_json(event)
-                            except Exception:
-                                pass
-
-            elif msg_type == "transfer_offer":
-                target = payload.get("target_device_id")
-                if target and target in ws_clients:
-                    await ws_clients[target].send_json({
-                        "type": "transfer_offer",
-                        "transfer_id": payload.get("transfer_id"),
-                        "source_device_id": device_id,
-                        "filename": payload.get("filename"),
-                    })
-
-    except WebSocketDisconnect:
-        pass
-    except Exception:
-        pass
-    finally:
-        if device_id and ws_clients.get(device_id) is websocket:
-            del ws_clients[device_id]
+app = create_app()
