@@ -21,6 +21,7 @@
 - Camera / media / BLE permissions prepared in Manifest
 - Theme (light/dark + dynamic)
 - Gradle wrapper
+- **Debug APK built successfully**
 
 ### Backend (FastAPI)
 - Device register / heartbeat / online list
@@ -39,24 +40,22 @@
 | Backend import | OK |
 | Backend API (TestClient) | OK |
 | Git push to main | OK |
-| Android assembleDebug | In progress / SDK write permission blocker |
+| Android assembleDebug | **OK** |
+| APK package | com.fastshare.app.debug |
+| APK versionCode / versionName | 1 / 0.1.0 |
+| minSdk / targetSdk | 26 / 36 |
+| APK SHA-256 | 5981adbe4e174fc765db84a7cd84c830641e35e2d3dac85cef74b110a00d9564 |
 | Physical device test | Not possible (no device) |
 | MediaPipe | Not integrated yet |
 | Signed release | Not available |
 
-## Blockers
+## Blockers remaining
 
-1. **/opt/android-sdk is not writable** — cannot auto-install missing build-tools/platforms that AGP requests. Worked around by targeting platform 36 which is installed.
-2. **No physical Android device** attached to adb.
-3. **No signing keystore** in CI secrets → cannot publish signed release APK automatically.
-4. **MediaPipe** dependency not yet added (compatibility evaluation pending).
-5. **True physical spatial hand-to-device alignment** remains an open research problem; hybrid design is documented.
+1. No physical Android device attached to adb.
+2. No signing keystore / CI secrets → cannot publish signed release APK.
+3. MediaPipe dependency not yet added.
+4. True physical spatial hand-to-device alignment remains open research; hybrid design is documented.
 
-## Next recommended steps
+## APK location (local)
 
-1. Finish Android debug build once SDK constraints are resolved.
-2. Add MediaPipe Tasks Vision with adaptive quality profiles.
-3. Wire Android network client to backend.
-4. Implement transfer download + MediaStore insert on receiver.
-5. Add signing secrets and release workflow.
-6. Test on real devices and update DEVICE_COMPATIBILITY.md with evidence.
+`android/app/build/outputs/apk/debug/app-debug.apk`
