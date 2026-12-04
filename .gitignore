@@ -48,3 +48,5 @@ Thumbs.db
 logs/
 .venv/
 android/local.properties
+android/app/build/
+/android/**/build/
