@@ -10,41 +10,67 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
-          pip install pytest httpx
-      - name: Import check
+          pip install httpx
+      - name: Import and transfer smoke test
         working-directory: backend
-        run: python -c "from app.main import app; print('OK', app.title)"
+        run: |
+          python -c "
+from fastapi.testclient import TestClient
+from app.main import app
+import hashlib
+c = TestClient(app)
+assert c.get('/health').status_code == 200
+r = c.post('/v1/devices/register', json={'name':'CI','platform':'android','app_version':'0.1.0'})
+assert r.status_code == 200
+token, did = r.json()['token'], r.json()['device_id']
+data = b'ci-test-bytes'
+digest = hashlib.sha256(data).hexdigest()
+tr = c.post('/v1/transfers', headers={'Authorization': f'Bearer {token}'}, json={
+  'source_device_id': did, 'filename': 'ci.jpg', 'mime_type': 'image/jpeg',
+  'size_bytes': len(data), 'checksum_sha256': digest
+})
+assert tr.status_code == 200
+tid = tr.json()['transfer_id']
+up = c.post(f'/v1/transfers/{tid}/upload', headers={'Authorization': f'Bearer {token}'},
+            files={'file': ('ci.jpg', data, 'image/jpeg')})
+assert up.status_code == 200
+dl = c.get(f'/v1/transfers/{tid}/download', headers={'Authorization': f'Bearer {token}'})
+assert dl.status_code == 200 and dl.content == data
+print('BACKEND_CI_OK')
+"
 
   android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Grant execute permission for gradlew
+      - uses: android-actions/setup-android@v3
+      - name: Grant execute
         working-directory: android
         run: chmod +x gradlew
-      - name: Validate Gradle wrapper
+      - name: Assemble debug
         working-directory: android
-        run: ./gradlew --version || true
-      - name: List project
-        working-directory: android
-        run: ./gradlew projects || true
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk

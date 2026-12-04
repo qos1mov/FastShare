@@ -4,58 +4,41 @@
 **Repository:** https://github.com/qos1mov/FastShare  
 **Branch:** main
 
-## What was implemented
+## Implemented and verified
 
-### Documentation
-- ARCHITECTURE.md — full product architecture + honest interaction design
-- IMPLEMENTATION_ROADMAP.md
-- SECURITY.md — threat model and mitigations
-- API.md — v1 API contract
-- DEVICE_COMPATIBILITY.md — including Galaxy A3 (2017) analysis
-- README.md — current status
+| Area | Status |
+|------|--------|
+| Architecture / threat model / API / security docs | Done |
+| FastAPI backend (register, heartbeat, online, transfer CRUD, upload, download, WS) | Done + smoke tested |
+| SHA-256 upload verification | Done |
+| Android Compose app shell | Done |
+| MediaStore gallery + permissions | Done |
+| GestureStateMachine + unit tests | Done (source) |
+| DeviceSession + DevicesScreen (live API) | Done |
+| TransferRepository (upload + accept/save) | Done |
+| Network client (Retrofit/Moshi) | Done |
+| Debug APK build | Done |
+| CI workflow (backend smoke + assembleDebug) | Done |
+| GitHub main pushes | Done |
 
-### Android
-- Project structure (Compose, Material 3, Navigation)
-- GestureStateMachine (pure Kotlin) + unit tests
-- MediaStore GalleryRepository + permission-aware GalleryScreen
-- Camera / media / BLE permissions prepared in Manifest
-- Theme (light/dark + dynamic)
-- Gradle wrapper
-- **Debug APK built successfully**
+## Not production-complete (honest blockers)
 
-### Backend (FastAPI)
-- Device register / heartbeat / online list
-- Transfer create / upload (SHA-256) / accept / reject
-- WebSocket signaling (auth, heartbeat, drag_state, transfer_offer)
-- In-memory store (dev)
-- Live TestClient verification: health + register + online = OK
+| Item | Reason |
+|------|--------|
+| MediaPipe hand tracking | Not integrated; model + CameraX pipeline pending |
+| Physical cross-device spatial drop | Research limitation; hybrid design documented |
+| Signed release APK / GitHub Release | No keystore / signing secrets in CI |
+| PostgreSQL + Redis + object storage | In-memory store for dev only |
+| Real multi-device E2E on hardware | No adb device attached |
+| Galaxy A3 (2017) MediaPipe | Expected unsupported; not measured on device |
 
-### CI
-- GitHub Actions workflow (backend import + Android project validation)
-
-## Verified
-
-| Check | Result |
-|-------|--------|
-| Backend import | OK |
-| Backend API (TestClient) | OK |
-| Git push to main | OK |
-| Android assembleDebug | **OK** |
-| APK package | com.fastshare.app.debug |
-| APK versionCode / versionName | 1 / 0.1.0 |
-| minSdk / targetSdk | 26 / 36 |
-| APK SHA-256 | 5981adbe4e174fc765db84a7cd84c830641e35e2d3dac85cef74b110a00d9564 |
-| Physical device test | Not possible (no device) |
-| MediaPipe | Not integrated yet |
-| Signed release | Not available |
-
-## Blockers remaining
-
-1. No physical Android device attached to adb.
-2. No signing keystore / CI secrets → cannot publish signed release APK.
-3. MediaPipe dependency not yet added.
-4. True physical spatial hand-to-device alignment remains open research; hybrid design is documented.
-
-## APK location (local)
+## Local APK
 
 `android/app/build/outputs/apk/debug/app-debug.apk`
+
+## Run backend
+
+```bash
+cd backend && source .venv/bin/activate
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```

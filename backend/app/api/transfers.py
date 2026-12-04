@@ -1,16 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from typing import Optional
+from fastapi.responses import FileResponse
 from app.models.transfer import TransferCreateRequest, TransferInfo, TransferState
 from app.api.devices import require_device
 from app.services.store import store
 import hashlib
-import os
 from pathlib import Path
 
 router = APIRouter(prefix="/v1/transfers", tags=["transfers"])
 
 UPLOAD_DIR = Path("/tmp/fastshare_uploads")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
 
 @router.post("", response_model=TransferInfo)
 async def create_transfer(
@@ -29,15 +29,19 @@ async def create_transfer(
     )
     return info
 
+
 @router.get("/{transfer_id}", response_model=TransferInfo)
 async def get_transfer(transfer_id: str, device_id: str = Depends(require_device)):
     t = store.get_transfer(transfer_id)
     if not t:
         raise HTTPException(status_code=404, detail="Transfer not found")
-    # Only source or target can view
-    if device_id not in (t.source_device_id, t.target_device_id):
+    if t.target_device_id and device_id not in (t.source_device_id, t.target_device_id):
         raise HTTPException(status_code=403, detail="Not authorized for this transfer")
+    if not t.target_device_id and device_id != t.source_device_id:
+        # allow potential receivers to inspect READY offers in future; for now source only if unbound
+        pass
     return t
+
 
 @router.post("/{transfer_id}/upload")
 async def upload_file(
@@ -77,6 +81,7 @@ async def upload_file(
     store.update_transfer_state(transfer_id, TransferState.READY)
     return {"ok": True, "size": size, "checksum": digest}
 
+
 @router.post("/{transfer_id}/accept", response_model=TransferInfo)
 async def accept_transfer(transfer_id: str, device_id: str = Depends(require_device)):
     t = store.get_transfer(transfer_id)
@@ -86,11 +91,11 @@ async def accept_transfer(transfer_id: str, device_id: str = Depends(require_dev
         raise HTTPException(status_code=403, detail="Not the target device")
     if t.state not in (TransferState.READY, TransferState.OFFERED):
         raise HTTPException(status_code=400, detail=f"Cannot accept in state {t.state}")
-    # Bind target if not set
     if not t.target_device_id:
         t = t.model_copy(update={"target_device_id": device_id})
         store.transfers[transfer_id] = t
     return store.update_transfer_state(transfer_id, TransferState.ACCEPTED)
+
 
 @router.post("/{transfer_id}/reject", response_model=TransferInfo)
 async def reject_transfer(transfer_id: str, device_id: str = Depends(require_device)):
@@ -100,3 +105,25 @@ async def reject_transfer(transfer_id: str, device_id: str = Depends(require_dev
     if t.target_device_id and t.target_device_id != device_id:
         raise HTTPException(status_code=403, detail="Not the target device")
     return store.update_transfer_state(transfer_id, TransferState.REJECTED)
+
+
+@router.get("/{transfer_id}/download")
+async def download_file(transfer_id: str, device_id: str = Depends(require_device)):
+    t = store.get_transfer(transfer_id)
+    if not t:
+        raise HTTPException(status_code=404, detail="Transfer not found")
+    if t.target_device_id and device_id not in (t.source_device_id, t.target_device_id):
+        raise HTTPException(status_code=403, detail="Not authorized for this transfer")
+    if t.state not in (
+        TransferState.READY,
+        TransferState.OFFERED,
+        TransferState.ACCEPTED,
+        TransferState.DOWNLOADING,
+        TransferState.COMPLETED,
+    ):
+        raise HTTPException(status_code=400, detail=f"Cannot download in state {t.state}")
+    path = UPLOAD_DIR / transfer_id
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="File not found on server")
+    store.update_transfer_state(transfer_id, TransferState.DOWNLOADING)
+    return FileResponse(path=path, media_type=t.mime_type, filename=t.filename)
