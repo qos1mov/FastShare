@@ -238,9 +238,7 @@ async def accept(transfer_id: str, auth: AuthDep, container: ContainerDep) -> Gr
         raise _not_found()
     await _set_state(container, transfer_id, TransferState.ACCEPTED)
     grant = new_token()
-    expires_at = min(
-        container.now() + timedelta(seconds=container.settings.download_grant_ttl_seconds), t.expires_at
-    )
+    expires_at = min(container.now() + timedelta(seconds=container.settings.download_grant_ttl_seconds), t.expires_at)
     await container.transfers.add_grant(DownloadGrant(hash_token(grant), transfer_id, auth.device_id, expires_at))
     return GrantResponse(transfer_id=transfer_id, grant=grant, expires_at=expires_at)
 

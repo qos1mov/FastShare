@@ -18,7 +18,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import fields
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -29,6 +29,9 @@ from app.domain.transfer_state import TransferState
 from app.ratelimit import TokenBucketLimiter
 from app.storage.base import Device, DownloadGrant, NotFound, PairingCode, TokenRecord, Transfer
 from app.storage.memory import LocalBlobStore, MemoryPresenceStore
+
+if TYPE_CHECKING:
+    from app.container import Container
 
 log = logging.getLogger("fastshare.storage")
 
@@ -100,9 +103,7 @@ grants_t = sa.Table(
     "download_grants",
     metadata,
     sa.Column("grant_hash", sa.String(64), primary_key=True),
-    sa.Column(
-        "transfer_id", sa.String(64), sa.ForeignKey("transfers.transfer_id", ondelete="CASCADE"), nullable=False
-    ),
+    sa.Column("transfer_id", sa.String(64), sa.ForeignKey("transfers.transfer_id", ondelete="CASCADE"), nullable=False),
     sa.Column("device_id", sa.String(64), nullable=False),
     sa.Column("expires_at", TZ, nullable=False),
     sa.Column("used", sa.Boolean, nullable=False, server_default=sa.false()),
@@ -383,7 +384,7 @@ class S3BlobStore:
             return False
 
 
-def build_infra_container(settings: Settings) -> Any:
+def build_infra_container(settings: Settings) -> Container:
     from app.container import Container
 
     engine = create_async_engine(settings.database_url, pool_pre_ping=True)

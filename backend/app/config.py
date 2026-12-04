@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     redis_url: str = ""
 
     blob_backend: BlobBackend = BlobBackend.LOCAL
-    blob_local_dir: str = "/tmp/fastshare_blobs"
+    # Dev only (prod requires S3). Relative to the backend folder and git-ignored.
+    blob_local_dir: str = "var/blobs"
     s3_bucket: str = ""
     s3_endpoint_url: str = ""
     s3_region: str = "us-east-1"
@@ -82,9 +83,7 @@ class Settings(BaseSettings):
     app_apk_url: str = ""
     app_apk_sha256: str = ""
     app_signing_cert_sha256: str = ""
-    app_apk_allowed_hosts: list[str] = Field(
-        default_factory=lambda: ["github.com", "objects.githubusercontent.com"]
-    )
+    app_apk_allowed_hosts: list[str] = Field(default_factory=lambda: ["github.com", "objects.githubusercontent.com"])
 
     @model_validator(mode="after")
     def _refuse_insecure_prod(self) -> Settings:

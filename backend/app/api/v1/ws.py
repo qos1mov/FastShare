@@ -105,7 +105,9 @@ async def _authenticate(ws: WebSocket, container: Container) -> AuthContext | No
     return await authenticate_token(container, message.token)
 
 
-async def _handle_offer(container: Container, hub: ConnectionHub, auth: AuthContext, msg: TransferOfferMessage) -> dict[str, Any]:
+async def _handle_offer(
+    container: Container, hub: ConnectionHub, auth: AuthContext, msg: TransferOfferMessage
+) -> dict[str, Any]:
     t = await container.transfers.get(msg.transfer_id)
     if t is None or t.source_device_id != auth.device_id or t.state is not TransferState.OFFERED:
         # Forged or stale offers are refused without revealing whether the transfer exists.

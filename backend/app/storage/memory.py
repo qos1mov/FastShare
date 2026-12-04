@@ -19,8 +19,8 @@ from app.storage.base import (
     DownloadGrant,
     NotFound,
     PairingCode,
-    Transfer,
     TokenRecord,
+    Transfer,
 )
 
 Clock = Callable[[], float]
@@ -122,9 +122,7 @@ class MemoryTransferRepo:
                 return copy.copy(item)
         return None
 
-    async def update(
-        self, transfer_id: str, mutate: Callable[[Transfer], Awaitable[None] | None]
-    ) -> Transfer:
+    async def update(self, transfer_id: str, mutate: Callable[[Transfer], Awaitable[None] | None]) -> Transfer:
         async with self._lock:
             item = self._items.get(transfer_id)
             if item is None:
@@ -184,12 +182,16 @@ class LocalBlobStore:
         path = self._path(key)
         tmp = path.with_suffix(".part")
         written = 0
+        # File I/O runs in a worker thread so the event loop never blocks on disk.
+        fh = await asyncio.to_thread(tmp.open, "wb")
         try:
-            with open(tmp, "wb") as fh:
+            try:
                 async for chunk in chunks:
-                    fh.write(chunk)
+                    await asyncio.to_thread(fh.write, chunk)
                     written += len(chunk)
-            os.replace(tmp, path)
+            finally:
+                await asyncio.to_thread(fh.close)
+            await asyncio.to_thread(os.replace, tmp, path)
         except BaseException:
             tmp.unlink(missing_ok=True)
             raise
@@ -197,9 +199,12 @@ class LocalBlobStore:
 
     async def open_stream(self, key: str) -> AsyncIterator[bytes]:
         path = self._path(key)
-        with open(path, "rb") as fh:
-            while chunk := fh.read(64 * 1024):
+        fh = await asyncio.to_thread(path.open, "rb")
+        try:
+            while chunk := await asyncio.to_thread(fh.read, 64 * 1024):
                 yield chunk
+        finally:
+            await asyncio.to_thread(fh.close)
 
     async def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)

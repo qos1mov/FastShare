@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.deps import AuthDep, ContainerDep
-from app.security import new_pairing_code, new_token, hash_token, normalize_pairing_code
+from app.security import hash_token, new_pairing_code, new_token, normalize_pairing_code
 from app.storage.base import Device, PairingCode, TokenRecord
 
 router = APIRouter(prefix="/api/v1/devices", tags=["devices"])
@@ -106,9 +106,7 @@ async def create_pairing_code(auth: AuthDep, container: ContainerDep) -> Pairing
 
 
 @router.post("/pairing/claim", response_model=PairingClaimResponse)
-async def claim_pairing_code(
-    body: PairingClaimRequest, auth: AuthDep, container: ContainerDep
-) -> PairingClaimResponse:
+async def claim_pairing_code(body: PairingClaimRequest, auth: AuthDep, container: ContainerDep) -> PairingClaimResponse:
     code = await container.pairing.consume_code(normalize_pairing_code(body.code), container.now())
     if code is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "pairing code not found or expired")

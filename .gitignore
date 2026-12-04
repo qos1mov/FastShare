@@ -50,3 +50,4 @@ logs/
 android/local.properties
 android/app/build/
 /android/**/build/
+backend/var/
