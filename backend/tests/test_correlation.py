@@ -166,3 +166,24 @@ async def test_concurrent_releases_have_one_winner(client: TestClient, peers: An
     codes = sorted(r.status_code for r in results)
     assert codes == [200, 404, 404, 404, 404]
     assert _state(client, a, tid) == "accepted"
+
+
+def test_release_replay_is_refused(client: TestClient, peers: Any, clock: FakeClock) -> None:
+    """Replaying an identical release after a successful claim never yields a second grant,
+    and a consumed hand-left cannot be re-armed for another claim."""
+    a, b, _ = peers
+    tid = _held(client, a, b)
+    _hand_left(client, a, tid)
+    first = client.post(f"{BASE}/release", headers=b.headers)
+    assert first.status_code == 200, first.text
+    assert first.json()["transfer"]["transfer_id"] == tid
+    grant = first.json()["grant"]
+    for _ in range(3):
+        clock.advance(1)
+        replay = client.post(f"{BASE}/release", headers=b.headers)
+        assert replay.status_code == 404
+        assert "grant" not in replay.text or grant not in replay.text
+    rearm = client.post(f"{BASE}/{tid}/hand-left", headers=a.headers)
+    assert rearm.status_code == 409
+    assert client.post(f"{BASE}/release", headers=b.headers).status_code == 404
+    assert _state(client, a, tid) == "accepted"
