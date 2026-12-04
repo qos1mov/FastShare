@@ -1,0 +1,42 @@
+# Device Compatibility
+
+## Minimum Requirements
+
+| Item | Requirement |
+|------|-------------|
+| Android | 8.0 (API 26)+ |
+| RAM | 2 GB recommended |
+| Camera | Front camera preferred for Hand Transfer Mode |
+| Storage | Enough free space for temporary transfer files |
+
+## Samsung Galaxy A3 (2017)
+
+- **Model**: SM-A320F / similar
+- **Android**: up to 8.0
+- **RAM**: 2 GB
+- **SoC**: Exynos 7870, Mali-T830
+
+### Findings (design-time)
+
+- API 26 is the minimum we target so the OS version is compatible.
+- MediaPipe Tasks Vision modern AARs typically require newer NDK / 64-bit and may **not** run reliably on this device.
+- Hand Transfer Mode (camera + ML) is therefore **not promised** on Galaxy A3 (2017).
+- Fallback: classic device-list + confirm transfer still works if the backend is reachable.
+
+### Status
+
+| Feature | Status on A3 (2017) |
+|---------|---------------------|
+| Local gallery (MediaStore) | Expected to work |
+| Device discovery / transfer via server | Expected to work |
+| MediaPipe hand tracking | Likely unsupported — not verified |
+| Full physical hand-drop UX | Not supported |
+
+Physical testing on Galaxy A3 has **not** been performed in this environment (no device attached).
+
+## General Notes
+
+- UWB is not required and not assumed.
+- BLE is optional for proximity hints.
+- All hand inference is on-device when enabled.
+- Always document real test results after hardware runs.

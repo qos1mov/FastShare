@@ -2,60 +2,65 @@
 
 **Physical cross-device photo sharing for Android**
 
-Press and hold a photo on one phone, move your hand toward another phone, and drop it. FastShare makes photo transfer feel like moving a physical object between devices.
+Press and hold is not enough — FastShare aims for real hand tracking: grab a photo with your hand, move it through the air, and drop it on another phone.
 
-> **Honest note:** True pixel-perfect screen-to-screen dragging is not possible with current public Android APIs. FastShare uses a carefully designed hybrid interaction (presence + drag state + drop target + optional camera gesture) and documents all limitations clearly.
+> **Honest limitation:** True pixel-perfect screen-to-screen dragging is not possible with public Android APIs. We implement a hybrid of on-device hand tracking (MediaPipe), presence, and explicit receiver authorization, and we document every limitation.
 
-## Status
+## Repository
 
-🚧 **Under active development** (Phase 0 → Phase 1)
+https://github.com/qos1mov/FastShare
 
-- Architecture & threat model: ✅
-- Project skeleton: in progress
-- End-to-end transfer: planned
-- Advanced gesture mode: planned (opt-in)
+## Current Status (2026-12-04)
 
-## Repository Structure
+| Area | Status |
+|------|--------|
+| Architecture & threat model | Done |
+| Android skeleton (Compose) | Done |
+| MediaStore gallery | Done |
+| GestureStateMachine + unit tests | Done |
+| FastAPI backend (devices, transfers, WS) | Done |
+| CI workflow | Done |
+| MediaPipe integration | Planned |
+| Physical cross-device spatial UX | Research / partial |
+| Signed release APK | Blocked (no signing key in CI yet) |
+| Real device testing | Not yet (no device attached) |
+
+## Structure
 
 ```
-FastShare/
-├── android/          # Kotlin + Jetpack Compose Android app
-├── backend/          # Backend API + WebSocket signaling
-├── shared/           # Shared API contracts / models
-├── infrastructure/   # Docker, deployment configs
-├── docs/             # Architecture, roadmap, threat model
-├── tests/            # Cross-cutting tests
-└── .github/          # CI/CD workflows
+android/     Kotlin + Jetpack Compose app
+backend/     Python FastAPI
+docs/        Architecture, API, Security, Compatibility
+.github/     CI
 ```
 
-## Quick Start (Development)
+## Backend quick start
 
-### Prerequisites
-- JDK 17+
-- Android Studio / Android SDK (API 26+)
-- Docker (for backend)
-
-### Backend
 ```bash
 cd backend
-# (instructions will be added after skeleton is complete)
+python3 -m venv .venv
+source .venv/bin/activate
+export PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1   # if Python >= 3.14
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-### Android
+## Android
+
 ```bash
 cd android
+# set sdk.dir in local.properties
 ./gradlew assembleDebug
 ```
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [Implementation Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
+- [API](docs/API.md)
+- [Security](docs/SECURITY.md)
+- [Device Compatibility](docs/DEVICE_COMPATIBILITY.md)
+- [Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 
 ## License
 
-Apache License 2.0 (see LICENSE)
-
-## Author
-
-Built by Muhammadrasul Qosimov (@qos1mov)
+Apache License 2.0
