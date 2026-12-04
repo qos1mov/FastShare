@@ -196,12 +196,7 @@ fun GalleryScreen() {
     }
 
     when {
-        access == PhotoAccess.DENIED -> CenteredMessage(
-            title = stringResource(R.string.gallery_permission_title),
-            body = stringResource(R.string.media_permission_rationale),
-            action = stringResource(R.string.action_grant_permission),
-            onAction = { launcher.launch(requestedPermissions()) },
-        )
+        access == PhotoAccess.DENIED -> GalleryPermissionDenied(onGrant = { launcher.launch(requestedPermissions()) })
         images.isEmpty() && loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
@@ -211,11 +206,9 @@ fun GalleryScreen() {
             action = stringResource(R.string.action_retry),
             onAction = { scope.launch { loadMore(reset = true) } },
         )
-        images.isEmpty() -> CenteredMessage(
-            title = stringResource(R.string.gallery_empty),
-            body = null,
-            action = if (access == PhotoAccess.PARTIAL) stringResource(R.string.action_select_more_photos) else null,
-            onAction = { launcher.launch(requestedPermissions()) },
+        images.isEmpty() -> GalleryEmpty(
+            partial = access == PhotoAccess.PARTIAL,
+            onSelectMore = { launcher.launch(requestedPermissions()) },
         )
         else -> Column(Modifier.fillMaxSize()) {
             if (access == PhotoAccess.PARTIAL) {
@@ -257,6 +250,28 @@ fun GalleryScreen() {
 }
 
 private const val THUMBNAIL_PX = 256
+
+/** Photo access was refused; the only action asks again. */
+@Composable
+fun GalleryPermissionDenied(onGrant: () -> Unit) {
+    CenteredMessage(
+        title = stringResource(R.string.gallery_permission_title),
+        body = stringResource(R.string.media_permission_rationale),
+        action = stringResource(R.string.action_grant_permission),
+        onAction = onGrant,
+    )
+}
+
+/** No photos to show; with partial access the user can select more. */
+@Composable
+fun GalleryEmpty(partial: Boolean, onSelectMore: () -> Unit) {
+    CenteredMessage(
+        title = stringResource(R.string.gallery_empty),
+        body = null,
+        action = if (partial) stringResource(R.string.action_select_more_photos) else null,
+        onAction = onSelectMore,
+    )
+}
 
 @Composable
 private fun CenteredMessage(title: String, body: String?, action: String?, onAction: () -> Unit) {

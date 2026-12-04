@@ -176,34 +176,63 @@ fun HandTransferScreen(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HandStatusCard(
+            running = running,
+            cameraError = cameraError,
+            selectedPhotoId = selectedPhotoId,
+            gestureState = gestureState,
+            capability = capability,
+            hasCamera = hasCamera,
+            modeActive = modeActive,
+            onGrantCamera = { cameraLauncher.launch(Manifest.permission.CAMERA) },
+            onStart = { modeActive = true },
+            onStop = { modeActive = false },
+        )
+    }
+}
+
+/** Status and the one camera action of Hand Mode; stateless so it can be tested without a camera. */
+@Composable
+fun HandStatusCard(
+    running: Boolean,
+    cameraError: Boolean,
+    selectedPhotoId: String?,
+    gestureState: GestureState,
+    capability: CapabilityProfile,
+    hasCamera: Boolean,
+    modeActive: Boolean,
+    onGrantCamera: () -> Unit,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(modifier = modifier.fillMaxWidth().padding(16.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = statusText(running, cameraError, selectedPhotoId, gestureState),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            if (capability.support == HandModeSupport.DEGRADED) {
                 Text(
-                    text = statusText(running, cameraError, selectedPhotoId, gestureState),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    text = stringResource(capability.labelRes()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (capability.support == HandModeSupport.DEGRADED) {
-                    Text(
-                        text = stringResource(capability.labelRes()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                when {
-                    !hasCamera -> Button(
-                        onClick = { cameraLauncher.launch(Manifest.permission.CAMERA) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.hand_grant_camera)) }
-                    !modeActive -> Button(
-                        onClick = { modeActive = true },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text(stringResource(if (cameraError) R.string.action_retry else R.string.hand_start)) }
-                    else -> OutlinedButton(
-                        onClick = { modeActive = false },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.hand_stop)) }
-                }
+            }
+            when {
+                !hasCamera -> Button(
+                    onClick = onGrantCamera,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.hand_grant_camera)) }
+                !modeActive -> Button(
+                    onClick = onStart,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(if (cameraError) R.string.action_retry else R.string.hand_start)) }
+                else -> OutlinedButton(
+                    onClick = onStop,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.hand_stop)) }
             }
         }
     }

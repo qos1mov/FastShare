@@ -58,26 +58,11 @@ fun UpdateGateHost(content: @Composable () -> Unit) {
 
     LaunchedEffect(Unit) { gate = gateFor(container.updateChecker().check()) }
 
-    val current = gate
-    val update = when (current) {
-        is UpdateGate.Blocking -> current.update
-        is UpdateGate.Optional -> if (dismissed) null else current.update
-        UpdateGate.None -> null
-    }
-    if (update == null) {
-        content()
-        return
-    }
-    if (!current.dismissible) {
-        // A required update has no way back into the app; back is consumed here.
-        BackHandler(enabled = true) {}
-    }
-    UpdateScreen(
-        manifest = update.manifest,
-        required = !current.dismissible,
-        installable = update.installable,
+    UpdateGateContent(
+        gate = gate,
+        dismissed = dismissed,
         progress = progress,
-        onInstall = {
+        onInstall = { update ->
             scope.launch {
                 progress = UpdateProgress.Downloading(null)
                 progress = container.updates.downloadVerifyInstall(update.manifest) { fraction ->
@@ -85,6 +70,43 @@ fun UpdateGateHost(content: @Composable () -> Unit) {
                 }
             }
         },
-        onDismiss = dismissActionFor(current) { dismissed = true },
+        onDismiss = { dismissed = true },
+        content = content,
+    )
+}
+
+/**
+ * Renders the gate. A blocking gate shows [UpdateScreen] with no dismiss action and consumes
+ * back, so the app behind it cannot be reached.
+ */
+@Composable
+fun UpdateGateContent(
+    gate: UpdateGate,
+    dismissed: Boolean,
+    progress: UpdateProgress,
+    onInstall: (UpdateStatus.Available) -> Unit,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val update = when (gate) {
+        is UpdateGate.Blocking -> gate.update
+        is UpdateGate.Optional -> if (dismissed) null else gate.update
+        UpdateGate.None -> null
+    }
+    if (update == null) {
+        content()
+        return
+    }
+    if (!gate.dismissible) {
+        // A required update has no way back into the app; back is consumed here.
+        BackHandler(enabled = true) {}
+    }
+    UpdateScreen(
+        manifest = update.manifest,
+        required = !gate.dismissible,
+        installable = update.installable,
+        progress = progress,
+        onInstall = { onInstall(update) },
+        onDismiss = dismissActionFor(gate, onDismiss),
     )
 }

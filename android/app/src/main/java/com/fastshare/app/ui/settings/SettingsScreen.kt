@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.fastshare.app.BuildConfig
 import com.fastshare.app.R
 import com.fastshare.app.appContainer
+import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.update.UpdateStatus
 import kotlinx.coroutines.launch
 
@@ -39,6 +41,39 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var checking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<UpdateStatus>(UpdateStatus.Unknown) }
 
+    SettingsContent(
+        versionName = BuildConfig.VERSION_NAME,
+        versionCode = BuildConfig.VERSION_CODE,
+        serverUrl = BuildConfig.API_BASE_URL,
+        capability = container.capability,
+        checking = checking,
+        result = result,
+        onCheckUpdates = {
+            checking = true
+            scope.launch {
+                try {
+                    result = container.updateChecker().check()
+                } finally {
+                    checking = false
+                }
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+/** Settings rows from plain values, so they can be rendered without the app container. */
+@Composable
+fun SettingsContent(
+    versionName: String,
+    versionCode: Int,
+    serverUrl: String,
+    capability: CapabilityProfile,
+    checking: Boolean,
+    result: UpdateStatus,
+    onCheckUpdates: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -50,31 +85,25 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 
         Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleMedium)
         Text(
-            text = stringResource(R.string.settings_version_line, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+            text = stringResource(R.string.settings_version_line, versionName, versionCode),
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            text = stringResource(R.string.settings_server_line, BuildConfig.API_BASE_URL),
+            text = stringResource(R.string.settings_server_line, serverUrl),
             style = MaterialTheme.typography.bodyMedium,
         )
 
         Text(stringResource(R.string.settings_hand_mode), style = MaterialTheme.typography.titleMedium)
         Text(
-            text = stringResource(container.capability.labelRes()),
+            text = stringResource(capability.labelRes()),
             style = MaterialTheme.typography.bodyMedium,
         )
 
         Text(stringResource(R.string.settings_updates), style = MaterialTheme.typography.titleMedium)
         Button(
-            onClick = {
-                checking = true
-                scope.launch {
-                    result = container.updateChecker().check()
-                    checking = false
-                }
-            },
+            onClick = onCheckUpdates,
             enabled = !checking,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             Text(stringResource(R.string.settings_check_updates))
         }
