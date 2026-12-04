@@ -1,28 +1,28 @@
 # FastShare Project Status
 
-Last updated: 2026-12-04. Status categories are kept separate: a feature that is implemented and unit-tested is not claimed as device-tested. No phone has been attached, so the physical-device column is Not verified everywhere.
+Last updated: 2026-12-04. Status categories are kept separate. No emulator run and no phone has been attached, so the emulator and physical-device columns are Not verified everywhere.
 
-| Area | Implemented | Unit-tested | Integration-tested | Physical-device-tested |
-|------|-------------|-------------|--------------------|------------------------|
-| Gesture state machine (pure Kotlin) | Yes | Yes (51 tests) | n/a | Not verified |
-| Gesture classifier, landmark features | Yes | Yes (14 tests, synthetic fixtures) | n/a | Not verified |
-| Camera coordinate mapping, observation mapper | Yes | Yes (14 tests) | n/a | Not verified |
-| Frame rate and latency stats | Yes | Yes (7 tests) | n/a | Not measured |
-| CameraX + MediaPipe controller, live Hand Transfer screen | Yes | Lifecycle paths reviewed in code | No | Not verified |
-| Backend config profiles (prod refuses insecure) | Yes | Yes | n/a | n/a |
-| Device registration, hashed tokens, rotate/revoke, rate limits | Yes | Yes (17 tests) | Yes (Postgres) | n/a |
-| Pairing codes and paired-only device list | Yes | Yes | Yes (Postgres) | Not verified |
-| Target-bound transfers, server state machine, streamed upload checks, single-use grants | Yes | Yes (41 tests) | Yes (Postgres) | Not verified |
-| Authenticated WebSocket | Yes | Yes (17 tests) | No | Not verified |
-| API contract fixtures | Yes | Yes (19 fixtures, parsed by Android ContractTest) | n/a | n/a |
-| PostgreSQL / Redis stores, Alembic migration | Yes | n/a | Yes (7 tests, upgrade/check/roundtrip) | n/a |
-| S3 blob store | Yes | No | No (no S3 endpoint available) | n/a |
-| Android networking, Keystore token, 401 recovery | Yes | Yes (11 tests) | No | Not verified |
-| Streaming upload and verified download | Yes | Yes (8 I/O + 4 repository tests) | No | Not verified |
-| Release HTTPS-only, cleartext in debug only | Yes | Checked in compiled merged resources | n/a | n/a |
-| Paired cross-device drop | Backend pairing only | No | No | Not verified |
-| Update system | Backend endpoint only | No | No | Not verified |
-| UI polish, accessibility, capability profiles | Partial (uz/en strings, no hardcoded text per lint) | No | No | Not verified |
-| CI workflow | Broken baseline (YAML parse error, obsolete sdkmanager step) | n/a | n/a | n/a |
+| Area | Implemented | Unit-tested | Integration-tested | Emulator-tested | Physical-device-tested | Blocked |
+|------|-------------|-------------|--------------------|-----------------|------------------------|---------|
+| Gesture state machine | Yes | Yes (51 tests) | n/a | Not verified | Not verified | No |
+| Gesture classifier, landmark features | Yes | Yes (synthetic fixtures) | n/a | Not verified | Not verified | No |
+| Camera mapping, observation mapper, frame stats | Yes | Yes | n/a | Not verified | Not verified | No |
+| CameraX + MediaPipe controller, Hand Transfer screen | Yes | No (needs camera) | No | Not verified | Not verified | No |
+| Capability profile (Hand Mode hidden or labelled, CPU delegate when degraded) | Yes | Yes (CapabilityProfileTest 17) | n/a | Not verified | Not verified | No |
+| Backend devices, hashed tokens, pairing | Yes | Yes | Yes (Postgres) | n/a | n/a | No |
+| Target-bound transfers, streamed upload checks, single-use grants | Yes | Yes | Yes (Postgres) | n/a | n/a | No |
+| Paired drop correlation (window, wrong receiver, duplicate, replay, concurrent) | Yes | Yes (backend 15, Android DropTest 14) | No | Not verified | Not verified | No |
+| Send without gesture fallback, labelled in en and uz | Yes | No | No | Not verified | Not verified | No |
+| Authenticated WebSocket | Yes | Yes | No | Not verified | Not verified | No |
+| API contract fixtures | Yes | Yes (19, parsed by Android ContractTest) | n/a | n/a | n/a | No |
+| PostgreSQL / Redis stores, Alembic | Yes | n/a | Yes (7 integration tests) | n/a | n/a | No |
+| S3 blob store | Yes | No | No | n/a | n/a | Yes (no S3 endpoint) |
+| Android networking, Keystore token, 401 recovery | Yes | Yes | No | Not verified | Not verified | No |
+| Streaming upload and verified download | Yes | Yes | No | Not verified | Not verified | No |
+| Update check, startup gate, verified install | Yes | Yes (UpdateGateTest 5 plus checker, verifier, installer tests) | No | Not verified | Not verified | No |
+| Robolectric UI tests at fontScale 2.0 | No | No | n/a | n/a | n/a | No |
+| R8 minified release | No | n/a | n/a | n/a | n/a | No |
+| CI workflow | Broken baseline (YAML parse error, obsolete sdkmanager) | n/a | n/a | n/a | n/a | No |
+| Signed release | No | n/a | n/a | n/a | n/a | Pending check for the 4 signing secrets |
 
 Nothing has been pushed to origin main yet. Measured numbers live in `docs/TESTING.md`.

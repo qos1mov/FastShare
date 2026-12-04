@@ -1,14 +1,15 @@
 # FastShare Session Status
 
-This file exists for session recovery. Detailed status lives in `docs/PROJECT_STATUS.md`, measured numbers in `docs/TESTING.md`, defects in `docs/PROJECT_AUDIT.md`.
+This file exists for session recovery. Detailed status: `docs/PROJECT_STATUS.md`; measured numbers: `docs/TESTING.md`; defects: `docs/PROJECT_AUDIT.md`.
 
 - Baseline commit: `ce2f8ed`. All later work is local commits on main; nothing is pushed yet.
+- Latest commits this session: 419af72, 8a5908f, 83a9ebd, fbff836.
 - Push identity: gh account `mrdevs2011` has push and admin on qos1mov/FastShare.
-- Done: audit, gesture fix, backend v1 security rewrite with durable stores, backend tests, Android networking and identity, streaming transfer, gallery, CameraX + MediaPipe pipeline.
-- Current stage: paired cross-device drop and hardware test protocol.
-- Measured: Android 111 unit tests, lint 0 errors / 30 warnings; backend 80 unit + 7 integration, ruff and mypy clean.
-- Hardware: no phone attached; every on-device item is not verified.
-- Local test services: PostgreSQL on 55440 (`/tmp/fs-pg`), Redis on 56390. They may stop between sessions; restart with the commands in `docs/TESTING.md`.
-- Port 8765 belongs to another FastShare copy in /home/muhamad/MR; use 8766 for smoke tests.
+- Current stage: Stage 3, Robolectric Compose UI tests.
+- Measured 2026-12-04: Android 178 unit tests, 0 failures; lint 0 errors, 35 warnings (7 UnusedResources). Backend 110 unit + 7 integration, ruff format, ruff check and mypy clean.
+- Backend env names: migrations read FASTSHARE_DATABASE_URL; integration tests read FASTSHARE_TEST_DATABASE_URL and FASTSHARE_TEST_REDIS_URL. Plain DATABASE_URL / REDIS_URL are not read.
+- Backend tools: call backend/.venv/bin/ruff, pytest, mypy and alembic by path; `source .venv/bin/activate` did not put them on PATH in the agent shell.
+- Hardware: no phone attached (adb devices empty); every on-device item is NOT VERIFIED.
+- Local test services: PostgreSQL on 55440 (`/tmp/fs-pg`), Redis on 56390. Restart them before long runs.
 - Untracked `ROADMAP.MD` is the user's directive; never commit or modify it.
-- Long Gradle runs: `setsid nohup ... &` writing to `/tmp/*.log`; never run two Gradle builds at once.
+- Gradle: one build at a time via nohup to /tmp/fs-gradle-*.log. Put `cd` inside the nohup bash -c and use absolute paths afterwards.

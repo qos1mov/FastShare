@@ -59,3 +59,7 @@ Lint, release build, contract parsing, transfer and UI tests are added in later 
 ## Hardware
 
 No phone was attached (`adb devices` lists none). Hand tracking, the two-phone drop and every device-specific behaviour are Not verified on hardware.
+
+## Environment variable names (measured 2026-12-04)
+
+The backend settings use the `FASTSHARE_` prefix. `alembic upgrade head` needs `FASTSHARE_DATABASE_URL`, and the integration suite needs `FASTSHARE_TEST_DATABASE_URL` and `FASTSHARE_TEST_REDIS_URL`. Plain `DATABASE_URL` / `REDIS_URL` are not read. With the correct names: alembic upgrade head exit 0, 7 integration passed; 110 unit passed (15 correlation).

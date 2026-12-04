@@ -1,17 +1,19 @@
 # FastShare Next Steps
 
-Resume from the first unchecked item. Every checked box is backed by a measured run recorded in `docs/TESTING.md`.
+Resume from the first unchecked item. Every checked box is backed by a commit and a measured run recorded in `docs/TESTING.md`. Last updated 2026-12-04.
 
-- [x] Stage A: baseline, audit, push rights, CI failure causes (YAML parse error at ci.yml:33, obsolete `sdkmanager tools`)
-- [x] Stage B1: GestureStateMachine fix, 51 tests
-- [x] Stage F1/F2: backend restructure and security
-- [x] Backend tests: 80 unit, 7 integration (local Postgres 55440, Redis 56390), ruff and mypy clean, 19 contract fixtures
-- [x] Android networking, identity, config: per-build-type base URL, https-only release, one OkHttpClient, Keystore AES-GCM token, 401 recovery once; ContractTest parses all 19 fixtures
-- [x] Gallery and streaming transfer: paged gallery, streaming upload, SHA-256-verified download into a pending MediaStore entry; repository tests for success, checksum mismatch, server error and cancel
-- [x] CameraX + MediaPipe hand pipeline: tasks-vision 1.2.3, SHA-pinned model, classifier, mapper, controller, live Hand Transfer screen (hardware not verified)
-- [ ] Paired cross-device drop and docs/HARDWARE_TEST_PROTOCOL.md
-- [ ] Update system
-- [ ] UI, localization, accessibility, capability profiles
-- [ ] Toolchain, R8, ktlint, CI and release workflows
-- [ ] Docs and final self-review
-- [ ] Push to origin main, green CI
+- [x] Stage A: audit, push rights, CI failure causes (YAML parse error at ci.yml:33, obsolete `sdkmanager tools`)
+- [x] Gesture state machine fix, 51 tests
+- [x] Backend restructure and security, durable stores, 19 contract fixtures
+- [x] Android networking and identity, gallery and streaming transfer, CameraX + MediaPipe pipeline (hardware not verified)
+- [x] Paired drop correlation: backend (15 tests, including replay and asyncio.gather concurrency) and Android DropTest (14 fake-event tests); fallback labelled in en and uz (83a9ebd, fbff836)
+- [x] Update system: checker, verifier, installer, startup gate (UpdateGateTest 5), UpdateFlow (419af72, 8a5908f)
+- [x] Capability profile gating Hand Mode; Gallery and transfer never gated (8a5908f)
+- [ ] Stage 3: Robolectric Compose UI tests at fontScale 2.0 (sdk 34, one uz case)
+- [ ] Stage 4: remove lint UnusedResources (lint currently reports 7, not 3)
+- [ ] Stage 5: R8 keep rules, minified assembleRelease, ABI record
+- [ ] Stage 6: ktlint (plugin commit, then a formatting-only commit)
+- [ ] Stage 7: ci.yml rewrite with SHA-pinned actions, release.yml, actionlint clean
+- [ ] Stage 8: docs (BUILD, RELEASE, PRIVACY, TROUBLESHOOTING, API against /openapi.json)
+- [ ] Stage 9: self-review of ce2f8ed..HEAD
+- [ ] Stage 10: final verification, push to origin main, green CI
