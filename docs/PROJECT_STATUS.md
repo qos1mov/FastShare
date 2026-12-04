@@ -21,8 +21,12 @@ Last updated: 2026-12-04. Status categories are kept separate. No emulator run a
 | Streaming upload and verified download | Yes | Yes | No | Not verified | Not verified | No |
 | Update check, startup gate, verified install | Yes | Yes (UpdateGateTest 5 plus checker, verifier, installer tests) | No | Not verified | Not verified | No |
 | Robolectric UI tests at fontScale 2.0 | Yes | Yes (9 tests, sdk 34, one uz) | n/a | n/a | n/a | No |
+| Model download task (pinned SHA-256, 30s/60s timeouts, loud failure naming URL and SHA) | Yes | n/a | n/a | n/a | n/a | No |
+| Manifest permissions (unused Bluetooth removed) | Yes | n/a | n/a | Not verified | Not verified | No |
 | R8 minified release (unsigned) | Yes | n/a | n/a | Not verified | Not verified | No |
 | CI workflow | Broken baseline (YAML parse error, obsolete sdkmanager) | n/a | n/a | n/a | n/a | No |
 | Signed release | No | n/a | n/a | n/a | n/a | Pending check for the 4 signing secrets |
+
+Baseline re-verified 2026-12-04 after the ktlint commit and the fixes 61ac3de and 8247048: backend 110 unit and 7 integration tests pass; Android 187 unit tests (178 plain, 9 Robolectric) pass and the full Gradle run ends GRADLE_EXIT=0.
 
 Nothing has been pushed to origin main yet. Measured numbers live in `docs/TESTING.md`.

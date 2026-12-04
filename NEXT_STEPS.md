@@ -13,6 +13,7 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
 - [x] Stage 4: removed the 7 resources lint reported as unused (4 strings in both locales, unused adaptive icon set); UnusedResources 0 (f7bcad3)
 - [x] Stage 5: R8 keep rules (Moshi reflection, Retrofit, MediaPipe, protobuf, litertlm dontwarn), minified assembleRelease green, ABIs arm64-v8a, armeabi-v7a, x86, x86_64
 - [x] Stage 6: ktlint plugin 12.1.2 with ktlint 1.3.1, android_studio style, Composable naming allowed (0734240 plugin, then a formatting-only commit); ktlintCheck, 187 tests, lint 0 errors and assembleDebug green afterwards
+- [x] Stage 7a: baseline re-verified after the ktlint commit (backend 110 unit + 7 integration; Android 178 + 9 Robolectric; full Gradle run GRADLE_EXIT=0); DownloadHandModel timeouts and IOException wrapping (61ac3de); unused Bluetooth permissions removed (8247048)
 - [ ] Stage 7: ci.yml rewrite with SHA-pinned actions, release.yml, actionlint clean
 - [ ] Stage 8: docs (BUILD, RELEASE, PRIVACY, TROUBLESHOOTING, API against /openapi.json)
 - [ ] Stage 9: self-review of ce2f8ed..HEAD
