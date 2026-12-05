@@ -31,7 +31,8 @@ fun interface HitTester {
 class HandObservationMapper(
     private val photoHit: HitTester = HitTester { _, _ -> null },
     private val receiverHit: HitTester = HitTester { _, _ -> null },
-    private val centerSmoothing: Double = 0.5
+    private val centerSmoothing: Double = 0.5,
+    private val viewport: Viewport = Viewport()
 ) {
     init {
         require(centerSmoothing > 0.0 && centerSmoothing <= 1.0) { "centerSmoothing must be in (0, 1]" }
@@ -67,8 +68,10 @@ class HandObservationMapper(
         cx = sx
         cy = sy
         val fingers = listOf(f.indexExtension, f.middleExtension, f.ringExtension, f.pinkyExtension).count { it >= 0.5 }
-        val x = sx.toFloat()
-        val y = sy.toFloat()
+        // The preview crops the camera image (FILL_CENTER); everything downstream uses view coordinates.
+        val view = viewport.map(sx.toFloat(), sy.toFloat())
+        val x = view.x
+        val y = view.y
         return HandObservation(
             timestampMs = frame.timestampMs,
             isHandPresent = true,
