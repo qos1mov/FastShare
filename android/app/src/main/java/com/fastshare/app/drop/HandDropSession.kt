@@ -1,0 +1,101 @@
+package com.fastshare.app.drop
+
+import com.fastshare.app.gesture.GestureState
+import com.fastshare.app.gesture.HandObservation
+import com.fastshare.app.network.ReleaseResponse
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+
+/**
+ * Glue between the gesture state and the drop. All calls come from the main thread and the scope is
+ * the main scope, so the callbacks run on the main thread too.
+ * - Sender: a grab creates one held transfer; a release or lost tracking opens the window; a direct
+ *   cancel withdraws it. The sender never completes anything.
+ * - Receiver: a closed-then-open hand calls release once; the claim is downloaded, SHA-256 verified
+ *   and saved by [save], which publishes only on a checksum match.
+ */
+class HandDropSession(
+    private val scope: CoroutineScope,
+    private val port: DropPort,
+    private val takeClaim: (String) -> ReleaseResponse?,
+    private val save: suspend (ReleaseResponse) -> String,
+    private val onStatus: (DropStatusKind) -> Unit,
+    private val onHaptic: (HapticCue) -> Unit,
+    private val onSaved: (String) -> Unit
+) {
+    /** The paired phone the photo is bound to; null until the Devices list has one. */
+    @Volatile
+    var receiverId: String? = null
+
+    private var source: SourceDropCoordinator? = null
+    private var sourceFor: String? = null
+    private val receiver = ReceiverDropCoordinator(scope, port, ::onEvent)
+    private val detector = ReceiverReleaseDetector()
+    private val saves = mutableListOf<Job>()
+    private var previous = GestureState.IDLE
+
+    fun reset() {
+        previous = GestureState.IDLE
+        detector.reset()
+        source?.reset()
+    }
+
+    /** Sender: feed every gesture state; [heldPhotoId] is the photo the state machine holds. */
+    fun onSenderState(next: GestureState, heldPhotoId: String?) {
+        val before = previous
+        previous = next
+        onHaptic(HapticCues.forTransition(before, next))
+        if (before == next) return
+        if (!before.carriesPhoto && next == GestureState.HOLDING && receiverId == null) {
+            onStatus(DropStatusKind.NO_RECEIVER)
+            return
+        }
+        val coordinator = coordinator() ?: return
+        coordinator.onTransition(before, next, heldPhotoId)
+        if (before.carriesPhoto && next == GestureState.CANCELLED) coordinator.userCancel()
+    }
+
+    /** Receiver: feed every observation; the release call fires once per closed-then-open gesture. */
+    fun onReceiverObservation(obs: HandObservation) {
+        if (detector.onFrame(obs.timestampMs, HandPoseMapper.poseOf(obs))) receiver.onReleaseGesture()
+    }
+
+    /** Mode switched off or screen left: withdraw a held transfer that nobody claimed. */
+    fun cancelHeld() {
+        if (previous.carriesPhoto) source?.userCancel()
+    }
+
+    suspend fun awaitIdle() {
+        source?.awaitIdle()
+        receiver.awaitIdle()
+        saves.toList().joinAll()
+    }
+
+    private fun coordinator(): SourceDropCoordinator? {
+        val id = receiverId ?: return null
+        if (source == null || sourceFor != id) {
+            source = SourceDropCoordinator(scope, port, id, ::onEvent)
+            sourceFor = id
+        }
+        return source
+    }
+
+    private fun onEvent(event: DropEvent) {
+        onStatus(DropStatus.of(event))
+        if (event !is DropEvent.Received) return
+        val claim = takeClaim(event.transferId) ?: return
+        saves += scope.launch {
+            try {
+                onSaved(save(claim))
+                onStatus(DropStatusKind.SAVED)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onStatus(DropStatusKind.FAILED)
+            }
+        }
+    }
+}

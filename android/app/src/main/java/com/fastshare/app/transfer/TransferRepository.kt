@@ -6,6 +6,7 @@ import com.fastshare.app.device.DeviceSession
 import com.fastshare.app.network.CompleteRequest
 import com.fastshare.app.network.CreateTransferRequest
 import com.fastshare.app.network.FastShareApi
+import com.fastshare.app.network.ReleaseResponse
 import com.fastshare.app.network.TransferView
 import java.io.InputStream
 import java.util.UUID
@@ -85,7 +86,8 @@ class TransferRepository(
         targetDeviceId: String,
         displayName: String,
         mimeType: String,
-        onProgress: (Long, Long) -> Unit = { _, _ -> }
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+        held: Boolean = false
     ): SendResult {
         val flightKey = "$imageUri->$targetDeviceId"
         val claimed = inFlightLock.withLock { inFlight.add(flightKey) }
@@ -104,7 +106,8 @@ class TransferRepository(
                             filename = TransferIo.sanitizeDisplayName(displayName),
                             mimeType = mimeType,
                             sizeBytes = measured.sizeBytes,
-                            sha256 = measured.sha256
+                            sha256 = measured.sha256,
+                            held = held
                         )
                     )
                 }
@@ -128,9 +131,20 @@ class TransferRepository(
      */
     suspend fun receive(offer: TransferView, onProgress: (Long) -> Unit = {}): String = withContext(Dispatchers.IO) {
         val grant = session.withSession { api.accept(offer.transferId) }
+        downloadVerified(offer, grant.grant, onProgress)
+    }
+
+    /**
+     * Receiver of a paired drop: the release call already accepted the transfer and returned the
+     * grant, so this downloads and verifies it without a second accept.
+     */
+    suspend fun receiveReleased(release: ReleaseResponse, onProgress: (Long) -> Unit = {}): String =
+        withContext(Dispatchers.IO) { downloadVerified(release.transfer, release.grant, onProgress) }
+
+    private suspend fun downloadVerified(offer: TransferView, grant: String, onProgress: (Long) -> Unit): String {
         val entry = media.begin(TransferIo.sanitizeDisplayName(offer.displayName), offer.mimeType)
         try {
-            val response = api.downloadContent(offer.transferId, grant.grant)
+            val response = api.downloadContent(offer.transferId, grant)
             val measured = response.use { body ->
                 entry.openOutput().use { out ->
                     val ctx = currentCoroutineContext()
@@ -147,7 +161,7 @@ class TransferRepository(
             currentCoroutineContext().ensureActive()
             val location = entry.publish()
             session.withSession { api.complete(offer.transferId, CompleteRequest(measured.sha256)) }
-            location
+            return location
         } catch (e: Throwable) {
             runCatching { entry.discard() }
             // A cancelled job must end as a coroutine cancellation, not as a transfer failure.

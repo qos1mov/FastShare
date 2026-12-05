@@ -71,7 +71,7 @@ class SourceDropCoordinator(
             }
             return
         }
-        if (previous.carriesPhoto && next == GestureState.TRACKING_LOST) {
+        if (previous.carriesPhoto && (next == GestureState.TRACKING_LOST || next == GestureState.RELEASED)) {
             val pending = held ?: return
             jobs += scope.launch {
                 val id = pending.await() ?: return@launch
