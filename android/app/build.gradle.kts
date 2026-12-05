@@ -23,6 +23,22 @@ require(debugBaseUrl.endsWith("/") && releaseBaseUrl.endsWith("/")) {
     "Base URLs must end with '/'"
 }
 
+// Release version: CI passes -PfastshareVersionCode and -PfastshareVersionName; local builds use the defaults.
+val appVersionCode: Int = providers.gradleProperty("fastshareVersionCode").orElse("1").get().let { raw ->
+    requireNotNull(raw.toIntOrNull()?.takeIf { it > 0 }) { "fastshareVersionCode must be a positive integer, got: $raw" }
+}
+val appVersionName: String = providers.gradleProperty("fastshareVersionName").orElse("0.1.0").get()
+require(Regex("""^\d+\.\d+\.\d+$""").matches(appVersionName)) {
+    "fastshareVersionName must look like 1.2.3, got: $appVersionName"
+}
+
+// Published releases must never point at the placeholder host.
+val requireProdUrl: Boolean = providers.gradleProperty("fastshareRequireProdUrl").orElse("false").get().toBoolean()
+require(!requireProdUrl || !releaseBaseUrl.contains(".invalid")) {
+    "fastshareRequireProdUrl=true but the release base URL is $releaseBaseUrl. Set the repository variable FASTSHARE_PROD_URL " +
+        "(or -PfastshareProdUrl) to the https API base URL ending with '/'."
+}
+
 android {
     namespace = "com.fastshare.app"
     compileSdk = 36
@@ -32,8 +48,8 @@ android {
         applicationId = "com.fastshare.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
