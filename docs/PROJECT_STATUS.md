@@ -35,3 +35,21 @@ Baseline re-verified 2026-12-04 after the ktlint commit and the fixes 61ac3de an
 Nothing has been pushed to origin main yet. Measured numbers live in `docs/TESTING.md`.
 
 Measured 2026-12-05 at 5b273da: backend 134 unit and 7 integration pass; Android 187 (178 plain, 9 Robolectric) pass; full Gradle chain GRADLE_EXIT=0; actionlint clean. The first signed GitHub release is Blocked until FASTSHARE_PROD_URL is set. Back up ~/.fastshare/release offline: a lost key breaks in-place updates.
+
+## Self-review of ce2f8ed..HEAD (2026-12-05)
+
+Grep: `git grep -nE 'TODO|FIXME|readBytes|@Ignore|pytest\.skip|print\(|10\.0\.2\.2' -- . ':!ROADMAP.MD'`, plus each manifest permission checked against app code.
+
+| Hit | Verdict |
+|-----|---------|
+| TODO, FIXME, @Ignore, pytest.skip, print( | No hits in code |
+| readBytes | No hit in code. `docs/ENGINEERING_PLAN.md:13` states the rule (no readBytes on transfer paths); `docs/PROJECT_AUDIT.md` T1 records the old defect replaced by streaming |
+| 10.0.2.2 in `android/app/build.gradle.kts` | Allowed: only the default of `debugBaseUrl` (property `fastshareLocalUrl`) |
+| 10.0.2.2 in `src/debug/res/xml/network_security_config.xml` | Allowed: debug source set only; the main config is https only with system trust anchors |
+| 10.0.2.2 in `NetworkAndSessionTest` | Test assertion for the ws URL mapping |
+| 10.0.2.2 in docs (API, BUILD, TROUBLESHOOTING, PROJECT_AUDIT) | Documentation of the debug URL |
+| INTERNET | Required by OkHttp and Retrofit |
+| CAMERA, READ_MEDIA_IMAGES, READ_MEDIA_VISUAL_USER_SELECTED, READ_EXTERNAL_STORAGE | Used by Hand Mode and the gallery |
+| REQUEST_INSTALL_PACKAGES | Used by `UpdateInstaller` and `InstallStatusReceiver` (PackageInstaller session the user confirms) |
+| ACCESS_NETWORK_STATE | Unused by app code; removed from the app manifest. The merged manifest still gets it from transport-runtime and transport-backend-cct |
+| BLUETOOTH, BLUETOOTH_CONNECT, BLUETOOTH_SCAN | Unused; removed earlier (8247048) |
