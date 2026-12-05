@@ -453,6 +453,9 @@ jobs:
             echo "exists=${exists}"
           } >> "$GITHUB_OUTPUT"
           echo "Release ${tag} (versionCode ${code}); tag already exists: ${exists}"
+          if [ "$exists" = true ]; then
+            echo "::warning::Tag ${tag} already exists; skipping publish. If this is not a rerun, github.run_number was reset (workflow renamed or replaced)."
+          fi
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: steps.version.outputs.exists == 'false'
         with:
@@ -551,6 +554,7 @@ jobs:
             echo "### release"
             echo "Result: ${{ job.status }}"
             echo "Tag: ${TAG:-none} (already existed: ${EXISTS:-unknown})"
+            if [ "${EXISTS:-}" = true ]; then echo "**PUBLISH SKIPPED: tag ${TAG} already existed; no new release was created.**"; fi
             grep -m1 'certificate SHA-256 digest' "$RUNNER_TEMP/certs.txt" 2>/dev/null || echo "No signed APK verified"
             echo "ABIs: $(grep -o 'lib/[^/]*/' "$RUNNER_TEMP/contents.txt" 2>/dev/null | sort -u | tr '\n' ' ')"
             cat dist/*.sha256 2>/dev/null || true
