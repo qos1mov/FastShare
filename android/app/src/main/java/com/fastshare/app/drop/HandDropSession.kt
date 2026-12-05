@@ -56,6 +56,8 @@ class HandDropSession(
         val coordinator = coordinator() ?: return
         coordinator.onTransition(before, next, heldPhotoId)
         if (before.carriesPhoto && next == GestureState.CANCELLED) coordinator.userCancel()
+        // The released transfer stays claimable on the server; the next grab starts a new one (audit B-8).
+        if (before.carriesPhoto && next == GestureState.RELEASED) coordinator.reset()
     }
 
     /** Receiver: feed every observation; the release call fires once per closed-then-open gesture. */

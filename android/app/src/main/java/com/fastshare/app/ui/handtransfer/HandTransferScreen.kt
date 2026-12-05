@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,6 +77,7 @@ import com.fastshare.app.core.HandModeSupport
 import com.fastshare.app.drop.DropStatusKind
 import com.fastshare.app.drop.HandDropSession
 import com.fastshare.app.drop.RealDropPort
+import com.fastshare.app.drop.ReceiverChoice
 import com.fastshare.app.effects.LandingOverlay
 import com.fastshare.app.effects.WhoopChoreographer
 import com.fastshare.app.effects.WhoopOverlay
@@ -87,8 +91,10 @@ import com.fastshare.app.gesture.NormRect
 import com.fastshare.app.gesture.ReceiverSide
 import com.fastshare.app.gesture.ReceiverZone
 import com.fastshare.app.gesture.RectHitTester
+import com.fastshare.app.gesture.TerminalRearm
 import com.fastshare.app.gesture.Viewport
 import com.fastshare.app.gesture.ZoneHitTester
+import com.fastshare.app.network.PeerDevice
 import com.fastshare.app.ui.settings.labelRes
 import com.google.mediapipe.tasks.core.Delegate
 import java.util.concurrent.atomic.AtomicBoolean
@@ -148,6 +154,8 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     var lastHeld by remember { mutableStateOf<String?>(null) }
     var landingUri by remember { mutableStateOf<String?>(null) }
     var landingToken by remember { mutableStateOf(0) }
+    var peers by remember { mutableStateOf<List<PeerDevice>>(emptyList()) }
+    var chosenReceiver by rememberSaveable { mutableStateOf<String?>(null) }
 
     val receiveFlag = remember { AtomicBoolean(false) }
     SideEffect { receiveFlag.set(receiveMode) }
@@ -158,6 +166,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     }
 
     val machine = remember { GestureStateMachine() }
+    val rearm = remember { TerminalRearm() }
     val reduced = remember { systemReducedMotion(context) }
     val whoop = remember(reduced) { WhoopChoreographer(reducedMotion = reduced) }
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
@@ -189,6 +198,10 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
         )
     }
 
+    // The user picks the receiving phone; the app never guesses between paired phones (audit B-1).
+    val receiverId = ReceiverChoice.resolve(peers, chosenReceiver)
+    SideEffect { session.receiverId = receiverId }
+
     LaunchedEffect(Unit) {
         try {
             shelf = container.gallery.loadPage(0, SHELF_COUNT)
@@ -198,12 +211,11 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             shelf = emptyList()
         }
         try {
-            val peers = container.session.withSession { container.api.pairedDevices() }
-            session.receiverId = (peers.firstOrNull { it.online } ?: peers.firstOrNull())?.deviceId
+            peers = container.session.withSession { container.api.pairedDevices() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            session.receiverId = null
+            peers = emptyList()
         }
     }
 
@@ -221,8 +233,12 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
                 if (receiveFlag.get()) {
                     main.execute { session.onReceiverObservation(obs) }
                 } else {
-                    val s = machine.onObservation(obs)
-                    val held = machine.heldPhotoId()
+                    // A finished gesture re-arms on the camera thread, so the next one works (audit B-8).
+                    // The camera thread and the UI reset share the machine; one lock orders them (audit B-2).
+                    val (s, held) = synchronized(machine) {
+                        if (rearm.shouldReset(machine.state, obs)) machine.reset()
+                        machine.onObservation(obs) to machine.heldPhotoId()
+                    }
                     main.execute {
                         if (obs.isHandPresent) whoop.onHand(obs.handCenterX, obs.handCenterY)
                         if (held != null) lastHeld = held
@@ -254,7 +270,10 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     DisposableEffect(modeActive, hasCamera, controller, receiveMode) {
         val active = modeActive && hasCamera
         if (active) {
-            machine.reset()
+            synchronized(machine) {
+                machine.reset()
+                rearm.clear()
+            }
             whoop.reset()
             session.reset()
             gestureState = GestureState.IDLE
@@ -299,6 +318,9 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             Text(stringResource(R.string.hand_receive_mode), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Switch(checked = receiveMode, onCheckedChange = null)
         }
+        if (!receiveMode && peers.isNotEmpty()) {
+            ReceiverPicker(peers, receiverId) { chosenReceiver = it }
+        }
 
         Box(
             modifier = Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surfaceVariant)
@@ -320,7 +342,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
                         reducedMotion = reduced,
                         modifier = Modifier.fillMaxSize(),
                         onImpact = { performLandingThud(view) }
-                    ) { PhotoThumb(landingUri) }
+                    ) { PhotoThumb(landingUri, description = stringResource(R.string.hand_landing_photo)) }
                 } else {
                     PhotoShelf(
                         images = shelf,
@@ -361,7 +383,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             onGrantCamera = { cameraLauncher.launch(Manifest.permission.CAMERA) },
             onStart = { modeActive = true },
             onStop = { modeActive = false },
-            extraStatus = dropStatusText(dropStatus, receiveMode, running)
+            extraStatus = dropStatusText(dropStatus, receiveMode, running, hasPeers = peers.isNotEmpty())
         )
     }
 }
@@ -396,16 +418,43 @@ private fun PhotoShelf(
     }
 }
 
-/** The photo drawn by the effects (decorative: the status text is the accessible signal). */
+/** The paired phones; a held photo goes only to the one picked here (audit B-1). */
 @Composable
-private fun PhotoThumb(data: Any?, modifier: Modifier = Modifier) {
+private fun ReceiverPicker(peers: List<PeerDevice>, selectedId: String?, onPick: (String) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup()) {
+        Text(stringResource(R.string.hand_receiver_title), style = MaterialTheme.typography.labelLarge)
+        peers.forEach { peer ->
+            val selected = peer.deviceId == selectedId
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onPick(peer.deviceId) }),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = selected, onClick = null)
+                Spacer(Modifier.width(8.dp))
+                Text(peer.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(
+                    stringResource(if (peer.online) R.string.device_online else R.string.device_offline),
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The photo drawn by the effects. The held photo is decorative (the status text is the accessible
+ * signal); the received photo is named so a screen reader can find it (audit B-10).
+ */
+@Composable
+private fun PhotoThumb(data: Any?, modifier: Modifier = Modifier, description: String? = null) {
     val shape = RoundedCornerShape(12.dp)
     if (data == null) {
         Box(modifier.fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.primaryContainer))
     } else {
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current).data(data).size(THUMBNAIL_PX).build(),
-            contentDescription = null,
+            contentDescription = description,
             contentScale = ContentScale.Crop,
             modifier = modifier.fillMaxSize().clip(shape)
         )
@@ -413,7 +462,7 @@ private fun PhotoThumb(data: Any?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun dropStatusText(kind: DropStatusKind, receiveMode: Boolean, running: Boolean): String? = when (kind) {
+private fun dropStatusText(kind: DropStatusKind, receiveMode: Boolean, running: Boolean, hasPeers: Boolean): String? = when (kind) {
     DropStatusKind.UPLOADING -> stringResource(R.string.hand_drop_uploading)
     DropStatusKind.WINDOW_OPEN -> stringResource(R.string.hand_drop_window)
     DropStatusKind.CANCELLED -> stringResource(R.string.hand_state_cancelled)
@@ -421,7 +470,7 @@ private fun dropStatusText(kind: DropStatusKind, receiveMode: Boolean, running: 
     DropStatusKind.RECEIVED -> stringResource(R.string.hand_drop_received)
     DropStatusKind.NOTHING_TO_RECEIVE -> stringResource(R.string.hand_drop_nothing)
     DropStatusKind.SAVED -> stringResource(R.string.hand_drop_saved)
-    DropStatusKind.NO_RECEIVER -> stringResource(R.string.hand_no_receiver)
+    DropStatusKind.NO_RECEIVER -> stringResource(if (hasPeers) R.string.hand_choose_receiver else R.string.hand_no_receiver)
     DropStatusKind.NONE -> if (receiveMode && running) stringResource(R.string.hand_receive_hint) else null
 }
 

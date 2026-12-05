@@ -164,4 +164,17 @@ class HandDropSessionTest {
         s.awaitIdle()
         assertEquals(1, port.calls.count { it == "release" })
     }
+
+    @Test
+    fun aSecondGrabAfterAReleaseCreatesANewHeldTransfer() = runBlocking {
+        val port = Port()
+        val s = session(this, port).also { it.receiverId = "r1" }
+        s.onSenderState(GestureState.HOLDING, "7")
+        s.onSenderState(GestureState.RELEASED, "7")
+        s.onSenderState(GestureState.HAND_DETECTED, null)
+        s.onSenderState(GestureState.HOLDING, "8")
+        s.awaitIdle()
+        assertEquals(listOf("create:7", "create:8"), port.calls.filter { it.startsWith("create") })
+        assertTrue("handLeft" in port.calls)
+    }
 }

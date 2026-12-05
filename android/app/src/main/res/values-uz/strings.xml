@@ -97,6 +97,8 @@
     <string name="hand_drop_nothing">Sizni kutayotgan rasm yo\'q.</string>
     <string name="hand_drop_saved">Nazorat summasi mos kelgach, rasm Pictures/FastShare ga saqlandi.</string>
     <string name="hand_no_receiver">Avval Qurilmalar bo\'limida telefonni juftlang.</string>
+    <string name="hand_receiver_title">Kimga yuborish</string>
+    <string name="hand_choose_receiver">Rasm qaysi juftlangan telefonga borishini tanlang.</string>
     <string name="hand_landing_photo">Qabul qilingan rasm</string>
     <string name="hand_shelf_title">Ushlash mumkin bo\'lgan rasmlar</string>
 </resources>

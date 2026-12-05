@@ -98,6 +98,8 @@
     <string name="hand_drop_nothing">No photo is waiting for you.</string>
     <string name="hand_drop_saved">Photo saved to Pictures/FastShare after its checksum matched.</string>
     <string name="hand_no_receiver">Pair a phone first on the Devices tab.</string>
+    <string name="hand_receiver_title">Send to</string>
+    <string name="hand_choose_receiver">Choose which paired phone gets the photo.</string>
     <string name="hand_landing_photo">Received photo</string>
     <string name="hand_shelf_title">Photos you can grab</string>
 </resources>

@@ -47,11 +47,17 @@ class HandTrackingController(
 ) : DefaultLifecycleObserver {
 
     private var executor: ExecutorService? = null
+
+    @Volatile
     private var landmarker: HandLandmarker? = null
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
     private val rotation = AtomicInteger(0)
     private var lastTimestampMs = 0L
+
+    // Each start() is one generation; results of a stopped generation are dropped (audit B-2).
+    private val generation = AtomicInteger(0)
+    private val resultLock = Any()
 
     val stats = FrameStats()
 
@@ -63,11 +69,12 @@ class HandTrackingController(
     fun start(previewView: PreviewView) {
         if (isRunning) return
         isRunning = true
+        val gen = generation.incrementAndGet()
         lifecycleOwner.lifecycle.addObserver(this)
         val exec = Executors.newSingleThreadExecutor()
         executor = exec
         try {
-            landmarker = createLandmarker()
+            landmarker = createLandmarker(gen)
         } catch (e: Exception) {
             stop()
             onError(e)
@@ -99,15 +106,25 @@ class HandTrackingController(
     /** Call on the main thread. Safe to call repeatedly. */
     fun stop() {
         isRunning = false
+        synchronized(resultLock) {
+            generation.incrementAndGet()
+            mapper.reset()
+        }
         analysis?.clearAnalyzer()
         analysis = null
         provider?.unbindAll()
         provider = null
-        executor?.shutdown()
-        executor = null
-        landmarker?.close()
+        // Close the landmarker on the analysis thread, after any frame it is still analysing (audit B-2).
+        val lm = landmarker
         landmarker = null
-        mapper.reset()
+        val exec = executor
+        executor = null
+        if (exec != null) {
+            exec.execute { lm?.close() }
+            exec.shutdown()
+        } else {
+            lm?.close()
+        }
         stats.reset()
         lifecycleOwner.lifecycle.removeObserver(this)
     }
@@ -117,13 +134,13 @@ class HandTrackingController(
     }
 
     /** GPU is tried only on SUPPORTED devices; if it cannot start, fall back to CPU. */
-    private fun createLandmarker(): HandLandmarker = try {
-        buildLandmarker(delegate)
+    private fun createLandmarker(gen: Int): HandLandmarker = try {
+        buildLandmarker(delegate, gen)
     } catch (e: Exception) {
-        if (delegate == Delegate.GPU) buildLandmarker(Delegate.CPU) else throw e
+        if (delegate == Delegate.GPU) buildLandmarker(Delegate.CPU, gen) else throw e
     }
 
-    private fun buildLandmarker(useDelegate: Delegate): HandLandmarker {
+    private fun buildLandmarker(useDelegate: Delegate, gen: Int): HandLandmarker {
         val base = BaseOptions.builder()
             .setModelAssetPath(MODEL_ASSET)
             .setDelegate(useDelegate)
@@ -135,7 +152,7 @@ class HandTrackingController(
             .setMinHandDetectionConfidence(0.5f)
             .setMinHandPresenceConfidence(0.5f)
             .setMinTrackingConfidence(0.5f)
-            .setResultListener { result, _ -> onResult(result) }
+            .setResultListener { result, _ -> onResult(result, gen) }
             .setErrorListener { e -> onError(e) }
             .build()
         return HandLandmarker.createFromOptions(context, options)
@@ -159,24 +176,28 @@ class HandTrackingController(
         }
     }
 
-    private fun onResult(result: HandLandmarkerResult) {
-        val ts = result.timestampMs()
-        stats.onResult(ts, SystemClock.uptimeMillis())
-        val hands = result.landmarks()
-        val observation = if (hands.isEmpty() || hands[0].size != HandFrame.LANDMARK_COUNT) {
-            mapper.noHand(ts)
-        } else {
-            val points = hands[0].map { Landmark(it.x().toDouble(), it.y().toDouble(), it.z().toDouble()) }
-            // MediaPipe already filters by hand presence; handedness score is its classification confidence.
-            val score = result.handedness().firstOrNull()?.firstOrNull()?.score()?.toDouble() ?: 0.0
-            mapper.map(HandFrame(points, score, ts), rotation.get(), mirror = true)
+    private fun onResult(result: HandLandmarkerResult, gen: Int) {
+        synchronized(resultLock) {
+            // A result of a stopped session must never reach the gesture machine (audit B-2).
+            if (gen != generation.get() || !isRunning) return
+            val ts = result.timestampMs()
+            stats.onResult(ts, SystemClock.uptimeMillis())
+            val hands = result.landmarks()
+            val observation = if (hands.isEmpty() || hands[0].size != HandFrame.LANDMARK_COUNT) {
+                mapper.noHand(ts)
+            } else {
+                val points = hands[0].map { Landmark(it.x().toDouble(), it.y().toDouble(), it.z().toDouble()) }
+                // MediaPipe already filters by hand presence; handedness score is its classification confidence.
+                val score = result.handedness().firstOrNull()?.firstOrNull()?.score()?.toDouble() ?: 0.0
+                mapper.map(HandFrame(points, score, ts), rotation.get(), mirror = true)
+            }
+            if (BuildConfig.DEBUG) {
+                val fps = stats.fps()
+                val latency = stats.meanLatencyMs()
+                if (fps != null && latency != null && ts % 60L == 0L) Log.d(TAG, "measured fps=%.1f latencyMs=%.1f".format(fps, latency))
+            }
+            onObservation(observation)
         }
-        if (BuildConfig.DEBUG) {
-            val fps = stats.fps()
-            val latency = stats.meanLatencyMs()
-            if (fps != null && latency != null && ts % 60L == 0L) Log.d(TAG, "measured fps=%.1f latencyMs=%.1f".format(fps, latency))
-        }
-        onObservation(observation)
     }
 
     companion object {
