@@ -58,8 +58,32 @@ android {
         }
     }
 
+    // Release signing only when all four env vars are set (CI release job, or a local signed build).
+    // Values are never logged. Without them the release APK stays unsigned so local builds still pass.
+    val keystorePathEnv = providers.environmentVariable("FASTSHARE_KEYSTORE_PATH").orNull
+    val keystorePasswordEnv = providers.environmentVariable("FASTSHARE_KEYSTORE_PASSWORD").orNull
+    val keyAliasEnv = providers.environmentVariable("FASTSHARE_KEY_ALIAS").orNull
+    val keyPasswordEnv = providers.environmentVariable("FASTSHARE_KEY_PASSWORD").orNull
+    val signingRequested = listOf(keystorePathEnv, keystorePasswordEnv, keyAliasEnv, keyPasswordEnv).all { !it.isNullOrBlank() }
+    if (signingRequested && !file(keystorePathEnv!!).isFile) {
+        throw GradleException("FASTSHARE_KEYSTORE_PATH is set but the keystore file does not exist")
+    }
+    signingConfigs {
+        if (signingRequested) {
+            create("release") {
+                storeFile = file(keystorePathEnv!!)
+                storePassword = keystorePasswordEnv
+                keyAlias = keyAliasEnv
+                keyPassword = keyPasswordEnv
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (signingRequested) signingConfig = signingConfigs.getByName("release")
             buildConfigField("String", "API_BASE_URL", "\"$releaseBaseUrl\"")
             isMinifyEnabled = true
             proguardFiles(
