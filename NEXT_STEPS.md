@@ -16,7 +16,11 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
 - [x] Stage 7a: baseline re-verified after the ktlint commit (backend 110 unit + 7 integration; Android 178 + 9 Robolectric; full Gradle run GRADLE_EXIT=0); DownloadHandModel timeouts and IOException wrapping (61ac3de); unused Bluetooth permissions removed (8247048)
 - [x] Stage 7b: scripts/ci/repo_validate.py (secrets, keystores, password literals, emoji, files over 5 MB; binary skipped) with 24 tests in backend/tests/test_repo_validate.py; OK on 149+ tracked files (8403570)
 - [x] Stage 7c: ci.yml rewritten (c07953e): 11 jobs, all actions SHA-pinned (checkout v7.0.1, setup-python v7.1.0, setup-java v6.3.0, setup-android v4.0.4, setup-gradle v6.4.1, cache v6.1.0, upload-artifact v7.0.2, download-artifact v8.0.2), always() summaries; not yet run on GitHub
-- [ ] Stage 7: release.yml, actionlint clean (ci.yml rewrite with SHA-pinned actions, release.yml, actionlint clean
-- [ ] Stage 8: docs (BUILD, RELEASE, PRIVACY, TROUBLESHOOTING, API against /openapi.json)
+- [x] Stage 7d: configurable version and prod URL guard (705b06b); release signed only when the 4 keystore env vars are set (53b24da)
+- [x] Stage 7e: release keystore generated at ~/.fastshare/release (outside git), 4 secrets and FASTSHARE_RELEASE_CERT_SHA256 set; local signed build verified
+- [x] Stage 7f: auto-release job in ci.yml on push to main (393c58e), tag-collision warning (1d11e77); actionlint 1.7.12 clean (checksum verified)
+- [x] Stage 8: docs BUILD, RELEASE, PRIVACY, TROUBLESHOOTING; API.md matches the 20 operations in /openapi.json (5b273da); SECURITY, TESTING, DEVICE_COMPATIBILITY, README, ARCHITECTURE updated
+- [ ] BLOCKED on the user: gh variable set FASTSHARE_PROD_URL -R qos1mov/FastShare --body 'https://<real-host>/'
+- [ ] Back up ~/.fastshare/release offline (user action)
 - [ ] Stage 9: self-review of ce2f8ed..HEAD
 - [ ] Stage 10: final verification, push to origin main, green CI

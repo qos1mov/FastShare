@@ -34,7 +34,7 @@ Android does **not** expose another device's touchscreen coordinates. Therefore 
 | Component              | Technology                          | Responsibility                                      |
 |------------------------|-------------------------------------|-----------------------------------------------------|
 | Android Client         | Kotlin + Jetpack Compose            | Gallery, interaction, upload/download, UI             |
-| Backend API            | Kotlin + Ktor (or Node/Go later)    | Device registry, sessions, signaling                |
+| Backend API            | Python 3.14 + FastAPI               | Device registry, pairing, transfers, signaling      |
 | Real-time Signaling    | WebSocket                           | Presence, drag state, transfer coordination         |
 | Object Storage         | S3-compatible (MinIO / Cloudflare R2)| Temporary photo storage with TTL                    |
 | Database               | PostgreSQL                          | Devices, pairings, transfer metadata                |
@@ -51,7 +51,7 @@ Android does **not** expose another device's touchscreen coordinates. Therefore 
 3. **BLE / Nearby Connections + edge proximity** → Good for discovery and "devices are close".
 4. **QR-assisted alignment + gesture** → Reliable calibration.
 5. **Hybrid (Recommended for v1)**  
-   - Discover nearby devices via backend + optional BLE.  
+   - Discover paired devices via the backend (no BLE in v1).  
    - User long-presses photo → starts upload + enters "Dragging" state.  
    - Source device shows floating drag preview.  
    - Receiver shows large animated drop target when a drag is active from a nearby/paired device.  
@@ -119,7 +119,7 @@ CREATED → UPLOADING → READY → OFFERED → ACCEPTED → DOWNLOADING → COM
 | Replay of transfer tokens     | Nonce + short expiry + one-time use             |
 | Malicious file upload         | MIME + magic bytes + size limits + virus scan later |
 | Device spoofing               | Stable device identity + pairing                |
-| Man-in-the-middle             | HTTPS only + certificate pinning (release)      |
+| Man-in-the-middle             | HTTPS only in release (no certificate pinning yet; see docs/SECURITY.md) |
 | Battery / privacy abuse       | Camera off by default, clear consent            |
 
 ---
@@ -127,7 +127,7 @@ CREATED → UPLOADING → READY → OFFERED → ACCEPTED → DOWNLOADING → COM
 ## 7. Deployment
 
 - Backend: Docker + PostgreSQL + (optional) Redis + object storage
-- CI/CD: GitHub Actions → build, test, sign APK, create Release
+- CI/CD: `.github/workflows/ci.yml` builds and tests every push; on main the `release` job signs the APK and creates a GitHub Release (docs/RELEASE.md)
 - App updates: GitHub Releases API + checksum + signature verification
 
 ---

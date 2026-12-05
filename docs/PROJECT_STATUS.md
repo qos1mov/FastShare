@@ -1,6 +1,6 @@
 # FastShare Project Status
 
-Last updated: 2026-12-04. Status categories are kept separate. No emulator run and no phone has been attached, so the emulator and physical-device columns are Not verified everywhere.
+Last updated: 2026-12-05. Status categories are kept separate. No emulator run and no phone has been attached, so the emulator and physical-device columns are Not verified everywhere.
 
 | Area | Implemented | Unit-tested | Integration-tested | Emulator-tested | Physical-device-tested | Blocked |
 |------|-------------|-------------|--------------------|-----------------|------------------------|---------|
@@ -25,9 +25,13 @@ Last updated: 2026-12-04. Status categories are kept separate. No emulator run a
 | Manifest permissions (unused Bluetooth removed) | Yes | n/a | n/a | Not verified | Not verified | No |
 | R8 minified release (unsigned) | Yes | n/a | n/a | Not verified | Not verified | No |
 | Repository validation (secrets, emoji, size) | Yes | Yes (test_repo_validate 24) | n/a | n/a | n/a | No |
-| CI workflow (11 jobs, SHA-pinned, c07953e) | Yes | n/a | Not run on GitHub yet (pending push) | n/a | n/a | No |
-| Signed release | No | n/a | n/a | n/a | n/a | Pending check for the 4 signing secrets |
+| CI workflow (12 jobs, SHA-pinned, actionlint clean) | Yes | n/a | Not run on GitHub yet (pending push) | n/a | n/a | No |
+| Configurable version, prod URL guard | Yes | n/a | Verified by local builds | n/a | n/a | No |
+| Release signing (env-gated, v2 and v3) | Yes | n/a | Local signed build verified, digest matches | Not verified | Not verified | No |
+| Auto-release job on push to main | Yes | n/a | Not run on GitHub yet | n/a | n/a | Yes (FASTSHARE_PROD_URL unset) |
 
 Baseline re-verified 2026-12-04 after the ktlint commit and the fixes 61ac3de and 8247048: backend 110 unit and 7 integration tests pass; Android 187 unit tests (178 plain, 9 Robolectric) pass and the full Gradle run ends GRADLE_EXIT=0. After 8403570 the backend unit count is 134 (110 + 24 repo_validate tests).
 
 Nothing has been pushed to origin main yet. Measured numbers live in `docs/TESTING.md`.
+
+Measured 2026-12-05 at 5b273da: backend 134 unit and 7 integration pass; Android 187 (178 plain, 9 Robolectric) pass; full Gradle chain GRADLE_EXIT=0; actionlint clean. The first signed GitHub release is Blocked until FASTSHARE_PROD_URL is set. Back up ~/.fastshare/release offline: a lost key breaks in-place updates.
