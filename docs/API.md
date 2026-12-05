@@ -1,63 +1,76 @@
 # FastShare API (v1)
 
-Base URL: `https://<host>`
+This file lists every route exposed by `backend/app`. It was checked against the live `/openapi.json` (20 operations) on 2026-12-05. The WebSocket route is not part of OpenAPI and is documented from `backend/app/api/v1/ws.py`.
+
+Base URL: `https://<host>/` (release builds take it from `FASTSHARE_PROD_URL`; debug builds use `fastshareLocalUrl`, default `http://10.0.2.2:8000/`).
 
 ## Auth
 
-Most endpoints require:
+Every route marked **auth** needs the opaque bearer token returned by `POST /api/v1/devices/register`:
+
 ```
 Authorization: Bearer <token>
 ```
-Token is returned from `POST /v1/devices/register`.
+
+The server stores only the SHA-256 of the token. Validation errors return `422` with `HTTPValidationError`.
+
+## Health
+
+| Method | Path | Auth | Response |
+|--------|------|------|----------|
+| GET | `/healthz` | no | `{"status": "ok"}` |
+| GET | `/readyz` | no | `{"status", "checks": {"database", "presence", "blob_store"}}` |
+
+## App version
+
+| Method | Path | Auth | Response |
+|--------|------|------|----------|
+| GET | `/api/v1/app/version` | no | `VersionInfo`: `latestVersionCode`, `latestVersionName`, `minSupportedVersionCode`, `mandatory`, `notes`, `apkUrl`, `apkSha256`, `signingCertSha256` |
+
+`apkUrl` is served only for hosts in the allowlist (`app_apk_allowed_hosts`); otherwise it is `null`.
 
 ## Devices
 
-### Register
-`POST /v1/devices/register`
-```json
-{ "name": "Pixel 8", "platform": "android", "app_version": "0.1.0" }
-```
-Response: `{ "device_id", "token", "expires_in" }`
-
-### Heartbeat
-`POST /v1/devices/heartbeat`
-
-### List online
-`GET /v1/devices/online`
+| Method | Path | Auth | Request | Response |
+|--------|------|------|---------|----------|
+| POST | `/api/v1/devices/register` | no | `RegisterRequest`: `name`, `platform`, `app_version` | 201 `TokenResponse`: `device_id`, `token`, `expires_at` |
+| POST | `/api/v1/devices/me/heartbeat` | auth | none | `HeartbeatResponse`: `online` |
+| POST | `/api/v1/devices/me/rotate` | auth | none | `TokenResponse` (the old token stops working) |
+| POST | `/api/v1/devices/me/revoke` | auth | none | 204 |
+| POST | `/api/v1/devices/pairing/code` | auth | none | 201 `PairingCodeResponse`: `code`, `expires_at` |
+| POST | `/api/v1/devices/pairing/claim` | auth | `PairingClaimRequest`: `code` | `PairingClaimResponse`: `peer_device_id` |
+| GET | `/api/v1/devices` | auth | none | list of `PeerDevice`: `device_id`, `name`, `platform`, `online` (paired devices only) |
 
 ## Transfers
 
-### Create
-`POST /v1/transfers`
-```json
-{
-  "source_device_id": "...",
-  "target_device_id": null,
-  "filename": "IMG_001.jpg",
-  "mime_type": "image/jpeg",
-  "size_bytes": 1234567,
-  "checksum_sha256": "abc..."
-}
-```
+| Method | Path | Auth | Request | Response |
+|--------|------|------|---------|----------|
+| POST | `/api/v1/transfers` | auth | `CreateTransferRequest`: `target_device_id`, `filename`, `mime_type`, `size_bytes`, `sha256`, `held`; optional header `Idempotency-Key` | 201 `TransferView` |
+| GET | `/api/v1/transfers/{transfer_id}` | auth | none | `TransferView` |
+| PUT | `/api/v1/transfers/{transfer_id}/content` | auth | raw body (source only) | `TransferView` |
+| POST | `/api/v1/transfers/{transfer_id}/accept` | auth | none (receiver) | `GrantResponse`: `transfer_id`, `grant`, `expires_at` |
+| GET | `/api/v1/transfers/{transfer_id}/content` | auth | header `X-Download-Grant` | file body; response headers `X-Content-SHA256`, `X-Content-Type-Options: nosniff` |
+| POST | `/api/v1/transfers/{transfer_id}/complete` | auth | `CompleteRequest`: `sha256` | `TransferView` |
+| POST | `/api/v1/transfers/{transfer_id}/reject` | auth | none (receiver) | `TransferView` |
+| POST | `/api/v1/transfers/{transfer_id}/cancel` | auth | none (source) | `TransferView` |
+| POST | `/api/v1/transfers/{transfer_id}/hand-left` | auth | none (source, held transfers only) | `TransferView` |
+| POST | `/api/v1/transfers/release` | auth | none (receiver) | `ReleaseResponse`: `transfer`, `grant`, `expires_at` |
 
-### Upload
-`POST /v1/transfers/{id}/upload` (multipart file)
+`TransferView` fields: `transfer_id`, `source_device_id`, `target_device_id`, `display_name`, `mime_type`, `size_bytes`, `sha256`, `state`, `created_at`, `expires_at`.
 
-### Accept / Reject
-`POST /v1/transfers/{id}/accept`
-`POST /v1/transfers/{id}/reject`
+Non-participants get `404` for every transfer route, so a guessed ID looks the same as a missing one. A download grant is single use, short lived and bound to one transfer.
+
+### Paired drop (gesture correlation)
+
+1. The source creates the transfer with `held: true` and uploads the content; it waits in the ready state.
+2. When the hand leaves the source screen, the source calls `hand-left`.
+3. The receiver calls `release` inside the correlation window (`gesture_correlation_window_seconds`, default 8 s). The newest matching `hand-left` wins, the transfer is accepted and a grant is returned. Replays and concurrent releases get no second grant.
 
 ## WebSocket
 
-`WS /v1/ws`
+`WS /api/v1/ws`
 
-1. Client sends: `{ "type": "auth", "token": "..." }`
-2. Server replies: `{ "type": "auth_ok", "device_id": "..." }`
-3. Messages:
-   - `{ "type": "heartbeat" }`
-   - `{ "type": "drag_state", "state": "HOLDING", "photo_id": "...", "target_device_id": "..." }`
-   - `{ "type": "transfer_offer", "transfer_id": "...", "filename": "..." }`
-
-## Version
-
-`GET /v1/version` — used by app update checker.
+- Auth with the `Authorization` header, or with a first frame carrying the token within `ws_auth_timeout_seconds` (default 5 s). A bad, revoked or late token closes with code 4401.
+- Frames larger than `ws_max_message_bytes` (default 16 KiB) close with 1009.
+- A newer session for the same device closes the older one with 4409.
+- Transfer offers take the source from the authenticated session; forged offers and offers from the receiver are refused.
