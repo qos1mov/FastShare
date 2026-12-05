@@ -224,6 +224,9 @@ async def upload_content(transfer_id: str, request: Request, auth: AuthDep, cont
         x.blob_key = blob_key
         x.received_size = received
         x.updated_at = container.now()
+        if x.held and x.hand_left_at is not None:
+            # The hand left before the upload finished: the window opens once the photo is ready (audit B-6).
+            x.hand_left_at = x.updated_at
 
     try:
         readied = await container.transfers.update(transfer_id, mark_ready)
@@ -314,7 +317,9 @@ async def accept(transfer_id: str, auth: AuthDep, container: ContainerDep) -> Gr
     t = await _load_for(container, transfer_id, auth)
     if t.target_device_id != auth.device_id:
         raise _not_found()
-    await _set_state(container, transfer_id, TransferState.ACCEPTED)
+    if t.state is not TransferState.DOWNLOADING:
+        await _set_state(container, transfer_id, TransferState.ACCEPTED)
+    # In DOWNLOADING an interrupted stream is retried with a fresh single-use grant (audit B-7).
     grant = new_token()
     expires_at = min(container.now() + timedelta(seconds=container.settings.download_grant_ttl_seconds), t.expires_at)
     await container.transfers.add_grant(DownloadGrant(hash_token(grant), transfer_id, auth.device_id, expires_at))
@@ -351,14 +356,15 @@ async def download(
     t = await _load_for(container, transfer_id, auth)
     if t.target_device_id != auth.device_id:
         raise _not_found()
-    if t.state is not TransferState.ACCEPTED or not t.blob_key:
+    if t.state not in (TransferState.ACCEPTED, TransferState.DOWNLOADING) or not t.blob_key:
         raise HTTPException(status.HTTP_409_CONFLICT, f"download not allowed in state {t.state.value}")
     if not x_download_grant:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "download grant required")
     grant = await container.transfers.consume_grant(hash_token(x_download_grant), container.now())
     if grant is None or grant.transfer_id != transfer_id or grant.device_id != auth.device_id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "invalid, used or expired download grant")
-    await _set_state(container, transfer_id, TransferState.DOWNLOADING)
+    if t.state is TransferState.ACCEPTED:
+        await _set_state(container, transfer_id, TransferState.DOWNLOADING)
     return StreamingResponse(
         container.blobs.open_stream(t.blob_key),
         media_type=t.mime_type,

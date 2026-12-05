@@ -187,3 +187,44 @@ def test_release_replay_is_refused(client: TestClient, peers: Any, clock: FakeCl
     assert rearm.status_code == 409
     assert client.post(f"{BASE}/release", headers=b.headers).status_code == 404
     assert _state(client, a, tid) == "accepted"
+
+
+def _create_held(client: TestClient, a: DeviceHandle, b: DeviceHandle) -> str:
+    body = {
+        "target_device_id": b.device_id,
+        "filename": "photo.png",
+        "mime_type": "image/png",
+        "size_bytes": len(PNG),
+        "sha256": sha256(PNG),
+        "held": True,
+    }
+    r = client.post(BASE, headers=a.headers, json=body)
+    assert r.status_code == 201, r.text
+    return str(r.json()["transfer_id"])
+
+
+def test_window_opens_when_a_slow_upload_finishes(client: TestClient, peers: Any, clock: FakeClock) -> None:
+    """The hand left while the photo was still uploading (audit B-6): the window starts when it is ready."""
+    a, b, _ = peers
+    tid = _create_held(client, a, b)
+    _hand_left(client, a, tid)
+    assert client.post(f"{BASE}/release", headers=b.headers).status_code == 404
+    clock.advance(WINDOW + 5)
+    up = client.put(f"{BASE}/{tid}/content", headers=a.headers, content=PNG)
+    assert up.status_code == 200, up.text
+    clock.advance(1)
+    r = client.post(f"{BASE}/release", headers=b.headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["transfer"]["transfer_id"] == tid
+
+
+def test_window_after_a_slow_upload_still_closes(client: TestClient, peers: Any, clock: FakeClock) -> None:
+    a, b, _ = peers
+    tid = _create_held(client, a, b)
+    _hand_left(client, a, tid)
+    clock.advance(WINDOW + 5)
+    up = client.put(f"{BASE}/{tid}/content", headers=a.headers, content=PNG)
+    assert up.status_code == 200, up.text
+    clock.advance(WINDOW + 0.001)
+    assert client.post(f"{BASE}/release", headers=b.headers).status_code == 404
+    assert _state(client, a, tid) == "ready"
