@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hand_transfer_mode">Qo\'l bilan uzatish</string>
+    <string name="nav_hand_mode">Qo\'l bilan uzatish</string>
     <string name="gallery">Galereya</string>
     <string name="devices">Qurilmalar</string>
     <string name="settings">Sozlamalar</string>

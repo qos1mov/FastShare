@@ -7,26 +7,30 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -40,6 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
@@ -52,6 +60,13 @@ import com.fastshare.app.gallery.GalleryRepository
 import com.fastshare.app.network.PeerDevice
 import com.fastshare.app.transfer.FileTooLargeException
 import com.fastshare.app.transfer.SendResult
+import com.fastshare.app.ui.components.ContentMaxWidth
+import com.fastshare.app.ui.components.PrimaryButton
+import com.fastshare.app.ui.components.QuietButton
+import com.fastshare.app.ui.components.ScreenHeader
+import com.fastshare.app.ui.components.ScreenMargin
+import com.fastshare.app.ui.components.SecondaryButton
+import com.fastshare.app.ui.theme.Timeless
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
@@ -173,76 +188,94 @@ fun GalleryScreen() {
         AlertDialog(
             onDismissRequest = { selected = null },
             title = { Text(stringResource(R.string.gallery_send_without_gesture)) },
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            tonalElevation = 0.dp,
+            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.gallery_choose_receiver), style = MaterialTheme.typography.titleMedium)
                     val list = receivers
                     when {
-                        list == null -> CircularProgressIndicator()
+                        list == null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                         list.isEmpty() -> Text(stringResource(R.string.gallery_no_receiver))
                         else -> list.forEach { device ->
-                            TextButton(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            SecondaryButton(
+                                text = device.name,
+                                modifier = Modifier.fillMaxWidth(),
                                 onClick = { send(image, device) }
-                            ) { Text(device.name) }
+                            )
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selected = null }) { Text(stringResource(R.string.action_cancel)) }
+                QuietButton(text = stringResource(R.string.action_cancel), onClick = { selected = null })
             }
         )
     }
 
-    when {
-        access == PhotoAccess.DENIED -> GalleryPermissionDenied(onGrant = { launcher.launch(requestedPermissions()) })
-        images.isEmpty() && loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-        images.isEmpty() && loadFailed -> CenteredMessage(
-            title = stringResource(R.string.gallery_error),
-            body = null,
-            action = stringResource(R.string.action_retry),
-            onAction = { scope.launch { loadMore(reset = true) } }
-        )
-        images.isEmpty() -> GalleryEmpty(
-            partial = access == PhotoAccess.PARTIAL,
-            onSelectMore = { launcher.launch(requestedPermissions()) }
-        )
-        else -> Column(Modifier.fillMaxSize()) {
-            if (access == PhotoAccess.PARTIAL) {
-                TextButton(
-                    modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp),
-                    onClick = { launcher.launch(requestedPermissions()) }
-                ) { Text(stringResource(R.string.gallery_partial_access) + " " + stringResource(R.string.action_select_more_photos)) }
+    val sendLabel = stringResource(R.string.gallery_send_without_gesture)
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(stringResource(R.string.gallery))
+        when {
+            access == PhotoAccess.DENIED -> GalleryPermissionDenied(onGrant = { launcher.launch(requestedPermissions()) })
+            images.isEmpty() && loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(strokeWidth = 2.dp)
             }
-            Text(
-                status ?: stringResource(R.string.gallery_long_press_hint),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            images.isEmpty() && loadFailed -> CenteredMessage(
+                title = stringResource(R.string.gallery_error),
+                body = null,
+                action = stringResource(R.string.action_retry),
+                onAction = { scope.launch { loadMore(reset = true) } }
             )
-            LazyVerticalGrid(
-                state = gridState,
-                columns = GridCells.Adaptive(minSize = 112.dp),
-                contentPadding = PaddingValues(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(images, key = { it.id }) { image ->
-                    AsyncImage(
-                        model = ImageRequest.Builder(context).data(image.uri).size(THUMBNAIL_PX).build(),
-                        contentDescription = stringResource(R.string.photo_content_description, image.displayName),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .combinedClickable(
-                                onClick = {},
-                                onLongClick = { if (!sending) chooseReceiver(image) }
-                            )
+            images.isEmpty() -> GalleryEmpty(
+                partial = access == PhotoAccess.PARTIAL,
+                onSelectMore = { launcher.launch(requestedPermissions()) }
+            )
+            else -> Column(Modifier.fillMaxSize()) {
+                if (access == PhotoAccess.PARTIAL) {
+                    QuietButton(
+                        text = stringResource(R.string.gallery_partial_access) + " " + stringResource(R.string.action_select_more_photos),
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        onClick = { launcher.launch(requestedPermissions()) }
                     )
+                }
+                Text(
+                    status ?: stringResource(R.string.gallery_long_press_hint),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(horizontal = ScreenMargin, vertical = 12.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                )
+                if (sending) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Timeless.Info)
+                }
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(minSize = 112.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(images, key = { it.id }) { image ->
+                        AsyncImage(
+                            model = ImageRequest.Builder(context).data(image.uri).size(THUMBNAIL_PX).build(),
+                            contentDescription = stringResource(R.string.photo_content_description, image.displayName),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .combinedClickable(
+                                    onClick = {},
+                                    onLongClickLabel = sendLabel,
+                                    onLongClick = { if (!sending) chooseReceiver(image) }
+                                )
+                        )
+                    }
                 }
             }
         }
@@ -273,13 +306,21 @@ fun GalleryEmpty(partial: Boolean, onSelectMore: () -> Unit) {
     )
 }
 
+/** Left-aligned message block; scrolls so large font sizes never hide the action. */
 @Composable
 private fun CenteredMessage(title: String, body: String?, action: String?, onAction: () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            body?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            action?.let { Button(modifier = Modifier.heightIn(min = 48.dp), onClick = onAction) { Text(it) } }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .widthIn(max = ContentMaxWidth)
+                .fillMaxWidth()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            body?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            action?.let { PrimaryButton(text = it, modifier = Modifier.fillMaxWidth(), onClick = onAction) }
         }
     }
 }
