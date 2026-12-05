@@ -1,7 +1,10 @@
 package com.fastshare.app.ui.handtransfer
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
@@ -17,27 +20,42 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -46,30 +64,64 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.fastshare.app.R
 import com.fastshare.app.appContainer
 import com.fastshare.app.camera.HandTrackingController
 import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.core.HandModeSupport
+import com.fastshare.app.drop.DropStatusKind
+import com.fastshare.app.drop.HandDropSession
+import com.fastshare.app.drop.RealDropPort
+import com.fastshare.app.effects.LandingOverlay
+import com.fastshare.app.effects.WhoopChoreographer
+import com.fastshare.app.effects.WhoopOverlay
+import com.fastshare.app.effects.performHaptic
+import com.fastshare.app.effects.performLandingThud
+import com.fastshare.app.gallery.GalleryImage
 import com.fastshare.app.gesture.GestureState
 import com.fastshare.app.gesture.GestureStateMachine
 import com.fastshare.app.gesture.HandObservationMapper
-import com.fastshare.app.gesture.HitTester
+import com.fastshare.app.gesture.NormRect
+import com.fastshare.app.gesture.ReceiverSide
+import com.fastshare.app.gesture.ReceiverZone
+import com.fastshare.app.gesture.RectHitTester
+import com.fastshare.app.gesture.Viewport
+import com.fastshare.app.gesture.ZoneHitTester
 import com.fastshare.app.ui.settings.labelRes
 import com.google.mediapipe.tasks.core.Delegate
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.max
 
 private val CameraActive = Color(0xFFDC2626)
 
-/** Receiver zone: the screen edge toward the paired phone (right side until calibration lands). */
-private const val RECEIVER_ZONE_ID = "receiver-edge"
-private const val RECEIVER_EDGE_X = 0.8f
-private const val PHOTO_ZONE_Y = 0.4f
+private const val SHELF_COUNT = 12
+private const val THUMBNAIL_PX = 256
+private const val DEFAULT_PHOTO_X = 0.5f
+private const val DEFAULT_PHOTO_Y = 0.85f
+
+/** The front camera delivers 4:3 frames; upright in portrait that is 3:4 (width / height). */
+private const val CAMERA_ASPECT = 3f / 4f
+
+/** Where the camera box sits in the window; the shelf rectangles are normalised against it. */
+private class BoxGeometry {
+    var x = 0f
+    var y = 0f
+    var w = 1f
+    var h = 1f
+}
 
 /**
  * Hand Transfer Mode.
  *
- * The camera runs only while the mode is on and the app is in the foreground. Frames are
- * analysed on this phone and never uploaded or recorded. Not verified on a physical phone yet.
+ * Sender: the photo shelf lists real photos; grabbing one with a closed hand over its on-screen
+ * rectangle, swinging to the receiver edge and opening the hand opens a correlation window on the
+ * server (the sender never completes a transfer). Receiver: a closed-then-open hand claims the held
+ * photo, which is verified by SHA-256, saved and shown with the landing effect.
+ * Camera frames are analysed on this phone and never uploaded or recorded.
+ * Not verified on a physical phone yet.
  */
 @Composable
 fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityProfile = LocalContext.current.appContainer.capability) {
@@ -78,15 +130,27 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
         return
     }
     val context = LocalContext.current
+    val container = context.appContainer
     val owner = LocalLifecycleOwner.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
     var hasCamera by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
     }
     var modeActive by rememberSaveable { mutableStateOf(false) }
+    var receiveMode by rememberSaveable { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf(false) }
     var gestureState by remember { mutableStateOf(GestureState.IDLE) }
+    var shelf by remember { mutableStateOf<List<GalleryImage>>(emptyList()) }
+    var dropStatus by remember { mutableStateOf(DropStatusKind.NONE) }
+    var lastHeld by remember { mutableStateOf<String?>(null) }
+    var landingUri by remember { mutableStateOf<String?>(null) }
+    var landingToken by remember { mutableStateOf(0) }
+
+    val receiveFlag = remember { AtomicBoolean(false) }
+    SideEffect { receiveFlag.set(receiveMode) }
 
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasCamera = granted
@@ -94,20 +158,80 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     }
 
     val machine = remember { GestureStateMachine() }
+    val reduced = remember { systemReducedMotion(context) }
+    val whoop = remember(reduced) { WhoopChoreographer(reducedMotion = reduced) }
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
     val main = remember { ContextCompat.getMainExecutor(context) }
-    val controller = remember(selectedPhotoId) {
+    val geo = remember { BoxGeometry() }
+    val rects = remember { HashMap<String, NormRect>() }
+    val photoHit = remember { RectHitTester() }
+    val viewport = remember { Viewport(CAMERA_ASPECT, CAMERA_ASPECT) }
+
+    fun publishRects() {
+        photoHit.update(shelf.mapNotNull { img -> rects[img.id.toString()]?.let { img.id.toString() to it } })
+    }
+
+    val port = remember {
+        RealDropPort(container.api, container.session, container.transfers) { id -> shelf.firstOrNull { it.id.toString() == id } }
+    }
+    val session = remember {
+        HandDropSession(
+            scope = scope,
+            port = port,
+            takeClaim = port::takeClaim,
+            save = { container.transfers.receiveReleased(it) },
+            onStatus = { dropStatus = it },
+            onHaptic = { performHaptic(view, it) },
+            onSaved = { uri ->
+                landingUri = uri
+                landingToken += 1
+            }
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            shelf = container.gallery.loadPage(0, SHELF_COUNT)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            shelf = emptyList()
+        }
+        try {
+            val peers = container.session.withSession { container.api.pairedDevices() }
+            session.receiverId = (peers.firstOrNull { it.online } ?: peers.firstOrNull())?.deviceId
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            session.receiverId = null
+        }
+    }
+
+    val controller = remember {
         val mapper = HandObservationMapper(
-            photoHit = HitTester { _, y -> if (selectedPhotoId != null && y > PHOTO_ZONE_Y) selectedPhotoId else null },
-            receiverHit = HitTester { x, _ -> if (x > RECEIVER_EDGE_X) RECEIVER_ZONE_ID else null }
+            photoHit = photoHit,
+            receiverHit = ZoneHitTester(ReceiverZone.ID, ReceiverZone.rect(ReceiverSide.RIGHT)),
+            viewport = viewport
         )
         HandTrackingController(
             context = context,
             lifecycleOwner = owner,
             mapper = mapper,
             onObservation = { obs ->
-                val s = machine.onObservation(obs)
-                main.execute { gestureState = s }
+                if (receiveFlag.get()) {
+                    main.execute { session.onReceiverObservation(obs) }
+                } else {
+                    val s = machine.onObservation(obs)
+                    val held = machine.heldPhotoId()
+                    main.execute {
+                        if (obs.isHandPresent) whoop.onHand(obs.handCenterX, obs.handCenterY)
+                        if (held != null) lastHeld = held
+                        val home = rects[held ?: lastHeld]
+                        whoop.onState(s, SystemClock.uptimeMillis(), home?.centerX ?: DEFAULT_PHOTO_X, home?.centerY ?: DEFAULT_PHOTO_Y)
+                        session.onSenderState(s, held)
+                        gestureState = s
+                    }
+                }
             },
             onError = {
                 main.execute {
@@ -126,17 +250,27 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
-    DisposableEffect(modeActive, hasCamera, controller) {
-        if (modeActive && hasCamera) {
+    // Switching sender/receiver restarts the camera so the gesture machine is reset on a quiet thread.
+    DisposableEffect(modeActive, hasCamera, controller, receiveMode) {
+        val active = modeActive && hasCamera
+        if (active) {
             machine.reset()
+            whoop.reset()
+            session.reset()
             gestureState = GestureState.IDLE
+            dropStatus = DropStatusKind.NONE
+            lastHeld = null
             cameraError = false
             controller.start(previewView)
         }
-        onDispose { controller.stop() }
+        onDispose {
+            controller.stop()
+            if (active && !receiveMode) session.cancelHeld()
+        }
     }
 
     val running = modeActive && hasCamera
+    val heldImage = shelf.firstOrNull { it.id.toString() == lastHeld }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -157,13 +291,56 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
                 Text(label, style = MaterialTheme.typography.labelMedium)
             }
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp)
+                .toggleable(value = receiveMode, role = Role.Switch, onValueChange = { receiveMode = it }),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(R.string.hand_receive_mode), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(checked = receiveMode, onCheckedChange = null)
+        }
 
         Box(
-            modifier = Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surfaceVariant),
+            modifier = Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surfaceVariant)
+                .onGloballyPositioned { c ->
+                    val p = c.positionInRoot()
+                    geo.x = p.x
+                    geo.y = p.y
+                    geo.w = max(1f, c.size.width.toFloat())
+                    geo.h = max(1f, c.size.height.toFloat())
+                    viewport.viewAspect = geo.w / geo.h
+                },
             contentAlignment = Alignment.Center
         ) {
             if (running) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+                if (receiveMode) {
+                    LandingOverlay(
+                        token = landingToken,
+                        reducedMotion = reduced,
+                        modifier = Modifier.fillMaxSize(),
+                        onImpact = { performLandingThud(view) }
+                    ) { PhotoThumb(landingUri) }
+                } else {
+                    PhotoShelf(
+                        images = shelf,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        onRect = { id, b ->
+                            rects[id] = NormRect(
+                                (b.left - geo.x) / geo.w,
+                                (b.top - geo.y) / geo.h,
+                                (b.right - geo.x) / geo.w,
+                                (b.bottom - geo.y) / geo.h
+                            )
+                            publishRects()
+                        },
+                        onGone = { id ->
+                            rects.remove(id)
+                            publishRects()
+                        }
+                    )
+                    WhoopOverlay(whoop, running = true, modifier = Modifier.fillMaxSize()) { PhotoThumb(heldImage?.uri) }
+                }
             } else {
                 Text(
                     text = stringResource(R.string.hand_privacy),
@@ -176,16 +353,76 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
         HandStatusCard(
             running = running,
             cameraError = cameraError,
-            selectedPhotoId = selectedPhotoId,
+            selectedPhotoId = if (receiveMode) "receive" else shelf.firstOrNull()?.id?.toString() ?: selectedPhotoId,
             gestureState = gestureState,
             capability = capability,
             hasCamera = hasCamera,
             modeActive = modeActive,
             onGrantCamera = { cameraLauncher.launch(Manifest.permission.CAMERA) },
             onStart = { modeActive = true },
-            onStop = { modeActive = false }
+            onStop = { modeActive = false },
+            extraStatus = dropStatusText(dropStatus, receiveMode, running)
         )
     }
+}
+
+/** One row of real photos over the camera preview; each thumbnail reports its on-screen bounds. */
+@Composable
+private fun PhotoShelf(
+    images: List<GalleryImage>,
+    onRect: (String, Rect) -> Unit,
+    onGone: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Column(
+        modifier = modifier.fillMaxWidth().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(stringResource(R.string.hand_shelf_title), style = MaterialTheme.typography.labelMedium, color = Color.White)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(images, key = { it.id }) { image ->
+                val id = image.id.toString()
+                DisposableEffect(id) { onDispose { onGone(id) } }
+                AsyncImage(
+                    model = ImageRequest.Builder(context).data(image.uri).size(THUMBNAIL_PX).build(),
+                    contentDescription = stringResource(R.string.photo_content_description, image.displayName),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(8.dp))
+                        .onGloballyPositioned { c -> onRect(id, c.boundsInRoot()) }
+                )
+            }
+        }
+    }
+}
+
+/** The photo drawn by the effects (decorative: the status text is the accessible signal). */
+@Composable
+private fun PhotoThumb(data: Any?, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    if (data == null) {
+        Box(modifier.fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.primaryContainer))
+    } else {
+        AsyncImage(
+            model = ImageRequest.Builder(LocalContext.current).data(data).size(THUMBNAIL_PX).build(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.fillMaxSize().clip(shape)
+        )
+    }
+}
+
+@Composable
+private fun dropStatusText(kind: DropStatusKind, receiveMode: Boolean, running: Boolean): String? = when (kind) {
+    DropStatusKind.UPLOADING -> stringResource(R.string.hand_drop_uploading)
+    DropStatusKind.WINDOW_OPEN -> stringResource(R.string.hand_drop_window)
+    DropStatusKind.CANCELLED -> stringResource(R.string.hand_state_cancelled)
+    DropStatusKind.FAILED -> stringResource(R.string.hand_drop_failed)
+    DropStatusKind.RECEIVED -> stringResource(R.string.hand_drop_received)
+    DropStatusKind.NOTHING_TO_RECEIVE -> stringResource(R.string.hand_drop_nothing)
+    DropStatusKind.SAVED -> stringResource(R.string.hand_drop_saved)
+    DropStatusKind.NO_RECEIVER -> stringResource(R.string.hand_no_receiver)
+    DropStatusKind.NONE -> if (receiveMode && running) stringResource(R.string.hand_receive_hint) else null
 }
 
 /** Status and the one camera action of Hand Mode; stateless so it can be tested without a camera. */
@@ -201,7 +438,8 @@ fun HandStatusCard(
     onGrantCamera: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    extraStatus: String? = null
 ) {
     Card(modifier = modifier.fillMaxWidth().padding(16.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -210,6 +448,13 @@ fun HandStatusCard(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
+            extraStatus?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
             if (capability.support == HandModeSupport.DEGRADED) {
                 Text(
                     text = stringResource(capability.labelRes()),
@@ -272,3 +517,6 @@ fun HandModeUnavailable(capability: CapabilityProfile, modifier: Modifier = Modi
         Text(stringResource(R.string.hand_unsupported_hint), style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+private fun systemReducedMotion(context: Context): Boolean =
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f

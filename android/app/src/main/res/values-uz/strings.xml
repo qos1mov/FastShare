@@ -46,7 +46,7 @@
     <string name="hand_stop">To\'xtatish</string>
     <string name="hand_grant_camera">Kameraga ruxsat berish</string>
     <string name="hand_camera_error">Kamerani ishga tushirib bo\'lmadi.</string>
-    <string name="hand_no_photo">Avval Galereyada rasm tanlang, keyin qo\'lingizni ko\'rsating.</string>
+    <string name="hand_no_photo">Ushlash uchun rasm yo\'q. Galereyada rasmlarga ruxsat bering, keyin qo\'lingizni ko\'rsating.</string>
     <string name="hand_state_off">Qo\'l bilan uzatish o\'chiq.</string>
     <string name="hand_state_idle">Qo\'lingizni old kameraga ko\'rsating.</string>
     <string name="hand_state_hand">Qo\'l ko\'rindi.</string>
@@ -55,7 +55,7 @@
     <string name="hand_state_holding">Rasm qo\'lingizda. Juftlangan telefon tomon suring.</string>
     <string name="hand_state_near">Qabul qiluvchi yaqinida. Tashlash uchun qo\'lingizni oching.</string>
     <string name="hand_state_release">Qo\'lingizni ochiq tuting.</string>
-    <string name="hand_state_released">Qo\'yib yuborish aniqlandi. Bu ekrandan yuborish hali ulanmagan; Galereyadagi Imo-ishorasiz yuborish (zaxira usul) tugmasidan foydalaning.</string>
+    <string name="hand_state_released">Qo\'yib yuborish aniqlandi. Boshqa telefon rasmni ushlashi uchun bir necha soniya bor.</string>
     <string name="hand_state_cancelled">Bekor qilindi. Hech narsa yuborilmadi.</string>
     <string name="hand_state_lost">Qo\'l yo\'qoldi. Qo\'lingizni yana ko\'rsating.</string>
     <string name="settings_about">Ilova haqida</string>
@@ -88,4 +88,15 @@
     <string name="update_failed_download">Yangilanishni yuklab bo\'lmadi. Qayta urinib ko\'ring.</string>
     <string name="update_failed_rejected">Yuklab olingan yangilanish xavfsizlik tekshiruvidan o\'tmadi va o\'chirildi.</string>
     <string name="hand_unsupported_hint">Galereyadagi Imo-ishorasiz yuborish (zaxira usul) orqali rasmlarni baribir yuborishingiz mumkin.</string>
+    <string name="hand_receive_mode">Qabul qilish rejimi</string>
+    <string name="hand_receive_hint">Rasmni ushlash uchun qo\'lingizni kameraga yumib, keyin oching.</string>
+    <string name="hand_drop_uploading">Rasm boshqa telefon uchun tayyorlanmoqda.</string>
+    <string name="hand_drop_window">Boshqa telefon tomon suring. Unda rasmni ushlash uchun bir necha soniya bor.</string>
+    <string name="hand_drop_failed">Uzatish amalga oshmadi. Hech narsa yetkazilmadi.</string>
+    <string name="hand_drop_received">Rasm kelmoqda.</string>
+    <string name="hand_drop_nothing">Sizni kutayotgan rasm yo\'q.</string>
+    <string name="hand_drop_saved">Nazorat summasi mos kelgach, rasm Pictures/FastShare ga saqlandi.</string>
+    <string name="hand_no_receiver">Avval Qurilmalar bo\'limida telefonni juftlang.</string>
+    <string name="hand_landing_photo">Qabul qilingan rasm</string>
+    <string name="hand_shelf_title">Ushlash mumkin bo\'lgan rasmlar</string>
 </resources>

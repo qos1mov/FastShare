@@ -47,7 +47,7 @@
     <string name="hand_stop">Stop</string>
     <string name="hand_grant_camera">Allow camera</string>
     <string name="hand_camera_error">The camera could not start.</string>
-    <string name="hand_no_photo">Choose a photo in the Gallery first, then show your hand.</string>
+    <string name="hand_no_photo">No photos to grab yet. Allow photo access in the Gallery, then show your hand.</string>
     <string name="hand_state_off">Hand Transfer Mode is off.</string>
     <string name="hand_state_idle">Show your hand to the front camera.</string>
     <string name="hand_state_hand">Hand seen.</string>
@@ -56,7 +56,7 @@
     <string name="hand_state_holding">Holding the photo. Move toward the paired phone.</string>
     <string name="hand_state_near">Near the receiver. Open your hand to drop.</string>
     <string name="hand_state_release">Keep your hand open.</string>
-    <string name="hand_state_released">Release detected. Sending from this screen is not connected yet; use the Send without gesture fallback in the Gallery.</string>
+    <string name="hand_state_released">Release detected. The other phone has a few seconds to catch the photo.</string>
     <string name="hand_state_cancelled">Cancelled. Nothing was sent.</string>
     <string name="hand_state_lost">Hand lost. Show your hand again.</string>
     <string name="settings_about">About</string>
@@ -89,4 +89,15 @@
     <string name="update_failed_download">The update could not be downloaded. Try again.</string>
     <string name="update_failed_rejected">The downloaded update failed its security check and was deleted.</string>
     <string name="hand_unsupported_hint">You can still send photos from the Gallery with the Send without gesture fallback.</string>
+    <string name="hand_receive_mode">Receive mode</string>
+    <string name="hand_receive_hint">Close your hand, then open it in front of the camera to catch a photo.</string>
+    <string name="hand_drop_uploading">Preparing the photo for the other phone.</string>
+    <string name="hand_drop_window">Swing toward the other phone. It has a few seconds to catch the photo.</string>
+    <string name="hand_drop_failed">The drop failed. Nothing was delivered.</string>
+    <string name="hand_drop_received">The photo is arriving.</string>
+    <string name="hand_drop_nothing">No photo is waiting for you.</string>
+    <string name="hand_drop_saved">Photo saved to Pictures/FastShare after its checksum matched.</string>
+    <string name="hand_no_receiver">Pair a phone first on the Devices tab.</string>
+    <string name="hand_landing_photo">Received photo</string>
+    <string name="hand_shelf_title">Photos you can grab</string>
 </resources>
