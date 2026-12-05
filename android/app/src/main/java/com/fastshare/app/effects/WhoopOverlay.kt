@@ -1,0 +1,94 @@
+package com.fastshare.app.effects
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Draws the held photo ([content]) following [choreographer]: snap onto the hand, carry with a
+ * motion trail, streak away on release. Decorative only; the gesture status text stays the
+ * accessible signal. The frame loop runs only while [running].
+ * Callers must feed the choreographer with android.os.SystemClock.uptimeMillis() times.
+ */
+@Composable
+fun WhoopOverlay(
+    choreographer: WhoopChoreographer,
+    running: Boolean,
+    modifier: Modifier = Modifier,
+    photoSize: Dp = 96.dp,
+    content: @Composable () -> Unit
+) {
+    var frame by remember { mutableStateOf(WhoopFrame.HIDDEN) }
+    LaunchedEffect(choreographer, running) {
+        if (!running) {
+            frame = WhoopFrame.HIDDEN
+            return@LaunchedEffect
+        }
+        while (true) {
+            withFrameMillis { frame = choreographer.frame(it) }
+        }
+    }
+    BoxWithConstraints(modifier) {
+        val sizePx = with(LocalDensity.current) { photoSize.toPx() }
+        val w = constraints.maxWidth.toFloat()
+        val h = constraints.maxHeight.toFloat()
+        val current = frame
+        if (current.visible) {
+            current.trail.forEach { g ->
+                PhotoLayer(g.x, g.y, g.scale, 1f, 1f, 0f, g.alpha, w, h, sizePx, photoSize, content)
+            }
+            val rad = current.directionDeg * PI.toFloat() / 180f
+            val extra = current.stretch - 1f
+            val sx = current.scale * (1f + extra * abs(cos(rad)))
+            val sy = current.scale * (1f + extra * abs(sin(rad)))
+            PhotoLayer(current.x, current.y, 1f, sx, sy, current.rotationDeg, current.alpha, w, h, sizePx, photoSize, content)
+        }
+    }
+}
+
+@Composable
+private fun PhotoLayer(
+    x: Float,
+    y: Float,
+    ghostScale: Float,
+    scaleX: Float,
+    scaleY: Float,
+    rotation: Float,
+    alpha: Float,
+    w: Float,
+    h: Float,
+    sizePx: Float,
+    size: Dp,
+    content: @Composable () -> Unit
+) {
+    Box(
+        Modifier
+            .offset { IntOffset((x * w - sizePx / 2f).roundToInt(), (y * h - sizePx / 2f).roundToInt()) }
+            .size(size)
+            .graphicsLayer {
+                this.scaleX = scaleX * ghostScale
+                this.scaleY = scaleY * ghostScale
+                rotationZ = rotation
+                this.alpha = alpha.coerceIn(0f, 1f)
+            }
+    ) { content() }
+}
