@@ -13,3 +13,4 @@ This file exists for session recovery. Detailed status: `docs/PROJECT_STATUS.md`
 - Local test services: PostgreSQL 55440 (/tmp/fs-pg), Redis 56390. Never touch ports 5432-5434.
 - Untracked ROADMAP.MD is the user's directive; never commit or modify it.
 - Gradle: one build at a time, detached with setsid nohup ... < /dev/null & to /tmp/fs-gradle-*.log.
+- Final production mission: Stage A done (see docs/TESTING.md "Stage A baseline"): backend 140 unit + 7 integration, Android 246 tests (237 JVM + 9 Robolectric), lint 0 errors / 25 warnings, release APK R8 unsigned locally; actionlint not installed. Next: Stage B.

@@ -24,3 +24,14 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
 - [ ] Back up ~/.fastshare/release offline (user action)
 - [ ] Stage 9: self-review of ce2f8ed..HEAD
 - [ ] Stage 10: final verification, push to origin main, green CI
+
+## Final production mission (FastShare_FINAL_PRODUCTION_PROMPT.md)
+
+- [x] Stage A (2026-12-06): baseline and triage; Hand Transfer work committed; measured table in docs/TESTING.md (backend 140 unit + 7 integration, Android 246 tests incl. 9 Robolectric, GRADLE_EXIT=0, repo_validate OK; actionlint not run, tool missing)
+- [ ] Stage B: finish and harden Hand Transfer (edge cases, exhaustive state-machine tests, API.md vs OpenAPI)
+- [ ] Stage C: backend production hardening
+- [ ] Stage D: Android production hardening (incl. the 25 lint warnings)
+- [ ] Stage E: CI/CD and release (push to a branch, green GitHub CI)
+- [ ] Stage F: documentation and compliance
+- [ ] Stage G: self-review and independent verification
+- [ ] Stage H: final verification and ship

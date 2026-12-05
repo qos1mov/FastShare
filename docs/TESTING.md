@@ -69,3 +69,28 @@ actionlint 1.7.12 (tarball SHA-256 verified against the release checksums file):
 ## Hardware
 
 `adb devices` lists no device. Hand tracking, the two-phone drop and every device-specific behaviour are Not verified.
+
+## Stage A baseline (2026-12-06, HEAD ec0062f plus the uncommitted Hand Transfer work)
+
+Measured before the Stage A commits; those commits contain exactly the code measured here. Local services: PostgreSQL 55440 (`/tmp/fs-pg`), Redis 56390, both bound to 127.0.0.1.
+
+| Check | Command | Result | Counts |
+|-------|---------|--------|--------|
+| ruff format | `backend/.venv/bin/python -m ruff format --check .` | exit 0 | 35 files formatted |
+| ruff check | `backend/.venv/bin/python -m ruff check .` | exit 0 | all checks passed |
+| mypy | `backend/.venv/bin/python -m mypy app` | exit 0 | 23 source files, no issues |
+| pytest unit | `backend/.venv/bin/python -m pytest -q` | exit 0 | 140 passed, 7 deselected (9.68 s) |
+| alembic | `alembic upgrade head` with FASTSHARE_DATABASE_URL on 55440 | exit 0 | head `0002` |
+| pytest integration | `pytest -q -m integration -rs` with FASTSHARE_TEST_DATABASE_URL / FASTSHARE_TEST_REDIS_URL | exit 0 | 7 passed, 0 skipped (2.71 s) |
+| Gradle chain | `./gradlew clean ktlintCheck lint testDebugUnitTest assembleDebug assembleRelease` | GRADLE_EXIT=0, BUILD SUCCESSFUL in 14m 50s | log `/tmp/fs-gradle-baselineA.log` |
+| ktlint | ktlintMainSourceSetCheck, ktlintTestSourceSetCheck, ktlintKotlinScriptCheck | pass | - |
+| Android unit tests | JUnit XML in `app/build/test-results/testDebugUnitTest` (25 files) | 0 failures, 0 errors, 0 skipped | 246 tests: 237 JVM + 9 Robolectric (ScreensUiTest) |
+| Android lint | `app/build/reports/lint-results-debug.xml` | 0 errors, 0 fatal | 25 warnings (14 GradleDependency, 4 TypographyEllipsis, 3 ObsoleteLintCustomCheck, 1 each ModifierParameter, LockedOrientationActivity, DiscouragedApi, DataExtractionRules, AutoboxingStateCreation), 1 info |
+| APKs | `app/build/outputs/apk/` | built | debug 99,523,786 B; release R8-minified, unsigned (keystore env vars unset) 80,043,076 B |
+| repo_validate | `backend/.venv/bin/python scripts/ci/repo_validate.py` | exit 0 | 169 tracked files scanned |
+| actionlint | `actionlint .github/workflows/*.yml` | NOT RUN (tool missing on the VPS) | follow-up: install with checksum verification |
+| Hardware | camera, hand tracking, two-phone drop | NOT VERIFIED | no device attached |
+
+Count deltas: backend 134 to 140 unit (+2 test_correlation slow-upload window, +4 test_download_retry). Android `@Test` count was 187 at 5b273da, 234 at ec0062f (HandDropLogicTest, HandDropSessionTest, RealDropPortTest, SourceReleaseWindowTest, WhoopMotionTest, DisplayGeometryTest) and 246 with the Stage A work (ReceiverChoiceTest 5, TerminalRearmTest 6, HandDropSessionTest +1).
+
+Triage: all 13 uncommitted files were kept and finished (audit B-1 receiver choice, B-2 stopped-session results dropped, B-6 window after slow upload, B-7 download retry grant, B-8 re-arm after a finished gesture, B-10 named landing photo). None reverted. No TODO, FIXME, @Ignore, pytest.skip, print(, 10.0.2.2, readBytes or `!!` in them. en/uz string keys match (app_name is translatable=false).
