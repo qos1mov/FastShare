@@ -9,6 +9,7 @@ Three profiles:
 
 from __future__ import annotations
 
+import os
 from enum import StrEnum
 from functools import lru_cache
 
@@ -38,8 +39,10 @@ class Settings(BaseSettings):
     redis_url: str = ""
 
     blob_backend: BlobBackend = BlobBackend.LOCAL
-    # Dev only (prod requires S3). Relative to the backend folder and git-ignored.
+    # Dev default: relative to the backend folder and git-ignored. Prod requires S3 unless
+    # allow_local_blobs_in_prod is set, and then this must be an absolute path (single-host deploy).
     blob_local_dir: str = "var/blobs"
+    allow_local_blobs_in_prod: bool = False
     s3_bucket: str = ""
     s3_endpoint_url: str = ""
     s3_region: str = "us-east-1"
@@ -98,8 +101,15 @@ class Settings(BaseSettings):
             problems.append("FASTSHARE_DATABASE_URL is required")
         if not self.redis_url:
             problems.append("FASTSHARE_REDIS_URL is required")
-        if self.blob_backend is not BlobBackend.S3 or not self.s3_bucket:
-            problems.append("blob_backend must be s3 with FASTSHARE_S3_BUCKET set")
+        if self.blob_backend is BlobBackend.S3:
+            if not self.s3_bucket:
+                problems.append("blob_backend must be s3 with FASTSHARE_S3_BUCKET set")
+        elif not self.allow_local_blobs_in_prod:
+            problems.append(
+                "blob_backend must be s3 with FASTSHARE_S3_BUCKET set, or set FASTSHARE_ALLOW_LOCAL_BLOBS_IN_PROD=true"
+            )
+        elif not os.path.isabs(self.blob_local_dir):
+            problems.append("FASTSHARE_BLOB_LOCAL_DIR must be an absolute path when local blobs are allowed in prod")
         if any(o.strip() == "*" for o in self.cors_origins):
             problems.append("cors_origins must not contain '*'")
         if any(o.startswith("http://") for o in self.cors_origins):
