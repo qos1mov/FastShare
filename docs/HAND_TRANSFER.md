@@ -4,8 +4,8 @@ Coverage matrix for Stage B of the final production mission. Status: COVERED (ex
 
 | Edge case | Where handled | Test | Status |
 |-----------|---------------|------|--------|
-| Camera permission denied | ui/handtransfer/HandTransferScreen.kt: cameraLauncher, HandStatusCard (grant button) | ui/ScreensUiTest.kt | GAP (step 3: no Settings path after permanent denial) |
-| Permission revoked mid-session | HandTransferScreen.kt: hasCamera read once in remember | none | GAP (step 3: re-check on ON_RESUME) |
+| Camera permission denied | ui/handtransfer/HandTransferScreen.kt: cameraLauncher + camera/CameraAccessPolicy (ASK / BLOCKED); BLOCKED shows Open Settings (ACTION_APPLICATION_DETAILS_SETTINGS) | camera/CameraAccessPolicyTest.kt (8-row table), ui/ScreensUiTest.kt handModeCameraBlockedOffersSettings | FIXED (system dialog behaviour NOT VERIFIED on a device) |
+| Permission revoked mid-session | HandTransferScreen.kt: ON_RESUME re-reads the permission; a revoke stops the camera (running needs hasCamera), a grant clears BLOCKED | camera/CameraAccessPolicyTest.kt revokedInSettingsAfterAGrantAsksAgain | FIXED (Android kills the process on revoke; resume path NOT VERIFIED on a device) |
 | Camera in use by another app | camera/HandTrackingController.kt: start (bind exception only) | none | GAP (step 3: CameraState error mapping) |
 | No hand detected | gesture/GestureStateMachine.kt: onMissingHand | gesture/GestureStateMachineTest.kt | COVERED |
 | Hand lost mid-pick | GestureStateMachine.kt: onMissingHand (carriesPhoto -> CANCELLED) | GestureStateMachineTest.kt | COVERED (real camera NOT VERIFIED) |

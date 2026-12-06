@@ -36,7 +36,8 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
   - [x] docs/API.md == /openapi.json contract test, Rate limits section (d398fe0)
   - [x] Emulator host literal removed from tracked code: debug default http://127.0.0.1:8000/ with adb reverse; repo_validate rule host
   - [x] Idempotency-Key reused with a different payload returns 409 (9bc45e1); keyset pagination of GET /api/v1/devices (7305156)
-  - [ ] Camera lifecycle: permanent denial Settings path, revoke on resume, camera in use, orientation, process death
+  - [x] Camera permission: CameraAccessPolicy (ASK/BLOCKED), Open Settings after a permanent denial, re-check on ON_RESUME; StringParityTest for values/ vs values-uz/
+  - [ ] Camera lifecycle: camera in use by another app (typed error), orientation, process death
   - [ ] DropChainTest (pick, hold, release, correlate, authorize, download with fakes)
   - [ ] Large file constant-memory, per-MIME, EXIF decision, storage full, typed UI errors, MediaStore 26-28
 - [ ] Stage C: backend production hardening
