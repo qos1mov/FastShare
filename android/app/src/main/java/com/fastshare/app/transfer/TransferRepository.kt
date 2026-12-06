@@ -66,8 +66,11 @@ sealed interface SendResult {
 /**
  * Upload and download of photos.
  * - Upload: measuring pass (size + SHA-256), create with Idempotency-Key, streamed PUT.
+ *   Create is retried by [retry] with the same key. A failed PUT is not retried: the server marks
+ *   that transfer FAILED (terminal), so it is cancelled and the caller starts a new send.
  * - Download: streamed into a MediaStore entry with IS_PENDING=1 through a hashing copy;
  *   published only on checksum match, deleted on mismatch, error or cancellation (T2, T3).
+ *   A transient failure (I/O, 5xx, 429) discards the entry and downloads again from the start.
  * - Cancellation: Retrofit suspend calls cancel the underlying OkHttp Call (T5).
  * - A single-flight guard stops the same photo being sent twice at once (T6).
  */
@@ -76,7 +79,8 @@ class TransferRepository(
     private val session: DeviceSession,
     private val resolver: ContentResolver,
     private val media: PendingMediaWriter = MediaStorePendingWriter(resolver),
-    private val maxUploadBytes: Long = 50L * 1024 * 1024
+    private val maxUploadBytes: Long = 50L * 1024 * 1024,
+    private val retry: RetryPolicy = RetryPolicy()
 ) {
     private val inFlightLock = Mutex()
     private val inFlight = mutableSetOf<String>()
@@ -98,18 +102,20 @@ class TransferRepository(
                 val measured = source.open().use { TransferIo.measure(it, maxUploadBytes) }
                 currentCoroutineContext().ensureActive()
                 val idempotencyKey = UUID.randomUUID().toString()
-                val created = session.withSession {
-                    api.createTransfer(
-                        idempotencyKey,
-                        CreateTransferRequest(
-                            targetDeviceId = targetDeviceId,
-                            filename = TransferIo.sanitizeDisplayName(displayName),
-                            mimeType = mimeType,
-                            sizeBytes = measured.sizeBytes,
-                            sha256 = measured.sha256,
-                            held = held
+                val created = retry.run {
+                    session.withSession {
+                        api.createTransfer(
+                            idempotencyKey,
+                            CreateTransferRequest(
+                                targetDeviceId = targetDeviceId,
+                                filename = TransferIo.sanitizeDisplayName(displayName),
+                                mimeType = mimeType,
+                                sizeBytes = measured.sizeBytes,
+                                sha256 = measured.sha256,
+                                held = held
+                            )
                         )
-                    )
+                    }
                 }
                 val body = StreamingRequestBody(source, mimeType.toMediaType(), measured.sizeBytes, onProgress)
                 val uploaded = try {
@@ -142,6 +148,25 @@ class TransferRepository(
         withContext(Dispatchers.IO) { downloadVerified(release.transfer, release.grant, onProgress) }
 
     private suspend fun downloadVerified(offer: TransferView, grant: String, onProgress: (Long) -> Unit): String {
+        val (entry, measured) = retry.run { downloadOnce(offer, grant, onProgress) }
+        try {
+            currentCoroutineContext().ensureActive()
+            val location = entry.publish()
+            session.withSession { api.complete(offer.transferId, CompleteRequest(measured.sha256)) }
+            return location
+        } catch (e: Throwable) {
+            runCatching { entry.discard() }
+            currentCoroutineContext().ensureActive()
+            throw e
+        }
+    }
+
+    /** One download attempt into a fresh pending entry; the entry is discarded if the attempt fails. */
+    private suspend fun downloadOnce(
+        offer: TransferView,
+        grant: String,
+        onProgress: (Long) -> Unit
+    ): Pair<PendingMediaEntry, TransferIo.Measured> {
         val entry = media.begin(TransferIo.sanitizeDisplayName(offer.displayName), offer.mimeType)
         try {
             val response = api.downloadContent(offer.transferId, grant)
@@ -158,10 +183,7 @@ class TransferRepository(
                     )
                 }
             }
-            currentCoroutineContext().ensureActive()
-            val location = entry.publish()
-            session.withSession { api.complete(offer.transferId, CompleteRequest(measured.sha256)) }
-            return location
+            return entry to measured
         } catch (e: Throwable) {
             runCatching { entry.discard() }
             // A cancelled job must end as a coroutine cancellation, not as a transfer failure.

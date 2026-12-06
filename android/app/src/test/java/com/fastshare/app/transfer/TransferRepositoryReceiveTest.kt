@@ -1,12 +1,16 @@
 package com.fastshare.app.transfer
 
+import android.content.ContentResolver
+import android.net.Uri
 import com.fastshare.app.device.CryptoStore
 import com.fastshare.app.device.DeviceSession
 import com.fastshare.app.device.SessionStorage
 import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.NetworkModule
 import com.fastshare.app.network.TransferView
+import io.mockk.every
 import io.mockk.mockk
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.security.MessageDigest
@@ -19,15 +23,18 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import retrofit2.HttpException
 
 /** Repository-level download tests: the pending entry is published only on a verified checksum. */
 class TransferRepositoryReceiveTest {
@@ -109,8 +116,10 @@ class TransferRepositoryReceiveTest {
         runBlocking { session.ensureRegistered() }
         server.takeRequest()
         media = FakeMedia()
-        repo = TransferRepository(api, session, mockk(relaxed = true), media)
+        repo = TransferRepository(api, session, mockk(relaxed = true), media, retry = RetryPolicy(sleep = { sleeps += it }))
     }
+
+    private val sleeps = mutableListOf<Long>()
 
     @After
     fun tearDown() = server.shutdown()
@@ -150,14 +159,16 @@ class TransferRepositoryReceiveTest {
     @Test
     fun serverErrorDiscardsEntry() = runBlocking {
         server.enqueue(grant())
-        server.enqueue(MockResponse().setResponseCode(500).setBody("{\"detail\":\"boom\"}"))
+        repeat(3) { server.enqueue(MockResponse().setResponseCode(500).setBody("{\"detail\":\"boom\"}")) }
         try {
             repo.receive(offer())
             fail("expected server error")
-        } catch (e: Exception) {
-            // expected: HttpException from Retrofit
+        } catch (e: HttpException) {
+            assertEquals(500, e.code())
         }
-        assertEquals(1, media.begun)
+        // Three attempts, each into its own pending entry, all discarded.
+        assertEquals(3, media.begun)
+        assertEquals(listOf(500L, 1000L), sleeps)
         assertTrue(media.discarded)
         assertFalse(media.published)
     }
@@ -173,5 +184,101 @@ class TransferRepositoryReceiveTest {
         assertTrue("entry must be discarded on cancel", media.discarded)
         assertFalse(media.published)
         assertTrue(media.written.get() < data.size)
+    }
+
+    @Test
+    fun bodyCutMidwayIsDownloadedAgainIntoAFreshEntry() = runBlocking {
+        server.enqueue(grant())
+        server.enqueue(MockResponse().setBody(Buffer().write(data)).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
+        server.enqueue(MockResponse().setBody(Buffer().write(data)))
+        server.enqueue(MockResponse().setBody(transferJson("completed", sha)))
+        val location = repo.receive(offer())
+        assertEquals("content://media/external/images/media/1", location)
+        assertEquals(2, media.begun)
+        assertTrue(media.discarded)
+        assertTrue(media.published)
+        assertEquals(listOf(500L), sleeps)
+    }
+
+    @Test
+    fun notFoundDownloadIsNotRetried() = runBlocking {
+        server.enqueue(grant())
+        server.enqueue(MockResponse().setResponseCode(404).setBody("{\"detail\":\"gone\"}"))
+        try {
+            repo.receive(offer())
+            fail("expected 404")
+        } catch (e: HttpException) {
+            assertEquals(404, e.code())
+        }
+        assertEquals(1, media.begun)
+        assertTrue(media.discarded)
+        assertTrue(sleeps.isEmpty())
+    }
+
+    private fun sendRepo(): Pair<TransferRepository, Uri> {
+        val resolver = mockk<ContentResolver>()
+        val uri = mockk<Uri>(relaxed = true)
+        every { resolver.openInputStream(uri) } answers { ByteArrayInputStream(data) }
+        return TransferRepository(api, session, resolver, media, retry = RetryPolicy(sleep = { sleeps += it })) to uri
+    }
+
+    @Test
+    fun createIsRetriedWithTheSameIdempotencyKeyAfterA503() = runBlocking {
+        val (r, uri) = sendRepo()
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(transferJson("created", sha)))
+        server.enqueue(MockResponse().setBody(transferJson("ready", sha)))
+        assertTrue(r.send(uri, "b", "p.png", "image/png") is SendResult.Sent)
+        val first = server.takeRequest()
+        val second = server.takeRequest()
+        val upload = server.takeRequest()
+        assertEquals("POST", first.method)
+        assertNotNull(first.getHeader("Idempotency-Key"))
+        assertEquals(first.getHeader("Idempotency-Key"), second.getHeader("Idempotency-Key"))
+        assertEquals("PUT", upload.method)
+        assertEquals(data.size.toLong(), upload.bodySize)
+        assertEquals(listOf(500L), sleeps)
+    }
+
+    @Test
+    fun createHonoursRetryAfterOn429() = runBlocking {
+        val (r, uri) = sendRepo()
+        server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "2"))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(transferJson("created", sha)))
+        server.enqueue(MockResponse().setBody(transferJson("ready", sha)))
+        assertTrue(r.send(uri, "b", "p.png", "image/png") is SendResult.Sent)
+        assertEquals(listOf(2000L), sleeps)
+    }
+
+    @Test
+    fun createClientErrorIsNotRetried() = runBlocking {
+        val (r, uri) = sendRepo()
+        server.enqueue(MockResponse().setResponseCode(415).setBody("{\"detail\":\"unsupported image type\"}"))
+        try {
+            r.send(uri, "b", "p.heic", "image/heic")
+            fail("expected 415")
+        } catch (e: HttpException) {
+            assertEquals(415, e.code())
+        }
+        assertEquals(2, server.requestCount)
+        assertTrue(sleeps.isEmpty())
+    }
+
+    @Test
+    fun failedUploadIsNotReplayedAndTheTransferIsWithdrawn() = runBlocking {
+        val (r, uri) = sendRepo()
+        server.enqueue(MockResponse().setResponseCode(201).setBody(transferJson("created", sha)))
+        server.enqueue(MockResponse().setResponseCode(500))
+        server.enqueue(MockResponse().setBody(transferJson("cancelled", sha)))
+        try {
+            r.send(uri, "b", "p.png", "image/png")
+            fail("expected upload failure")
+        } catch (e: HttpException) {
+            assertEquals(500, e.code())
+        }
+        server.takeRequest()
+        assertEquals("PUT", server.takeRequest().method)
+        assertTrue(requireNotNull(server.takeRequest().path).endsWith("/cancel"))
+        assertEquals(4, server.requestCount)
     }
 }
