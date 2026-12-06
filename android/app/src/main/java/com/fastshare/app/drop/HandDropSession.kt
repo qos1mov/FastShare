@@ -12,8 +12,9 @@ import kotlinx.coroutines.launch
 /**
  * Glue between the gesture state and the drop. All calls come from the main thread and the scope is
  * the main scope, so the callbacks run on the main thread too.
- * - Sender: a grab creates one held transfer; a release or lost tracking opens the window; a direct
- *   cancel withdraws it. The sender never completes anything.
+ * - Sender: a grab creates one held transfer; a release opens the window. A direct cancel, or a hand
+ *   lost while it holds the photo (GestureStateMachine turns that into CANCELLED), withdraws it.
+ *   The sender never completes anything.
  * - Receiver: a closed-then-open hand calls release once; the claim is downloaded, SHA-256 verified
  *   and saved by [save], which publishes only on a checksum match.
  */

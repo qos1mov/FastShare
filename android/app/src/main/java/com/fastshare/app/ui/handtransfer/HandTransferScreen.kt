@@ -91,6 +91,7 @@ import com.fastshare.app.gesture.NormRect
 import com.fastshare.app.gesture.ReceiverSide
 import com.fastshare.app.gesture.ReceiverZone
 import com.fastshare.app.gesture.RectHitTester
+import com.fastshare.app.gesture.StallWatchdog
 import com.fastshare.app.gesture.TerminalRearm
 import com.fastshare.app.gesture.Viewport
 import com.fastshare.app.gesture.ZoneHitTester
@@ -100,6 +101,7 @@ import com.google.mediapipe.tasks.core.Delegate
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
+import kotlinx.coroutines.delay
 
 private val CameraActive = Color(0xFFDC2626)
 
@@ -107,6 +109,9 @@ private const val SHELF_COUNT = 12
 private const val THUMBNAIL_PX = 256
 private const val DEFAULT_PHOTO_X = 0.5f
 private const val DEFAULT_PHOTO_Y = 0.85f
+
+/** How often a stalled camera is checked for (the hold timeout itself is 800 ms). */
+private const val STALL_POLL_MS = 200L
 
 /** The front camera delivers 4:3 frames; upright in portrait that is 3:4 (width / height). */
 private const val CAMERA_ASPECT = 3f / 4f
@@ -167,6 +172,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
 
     val machine = remember { GestureStateMachine() }
     val rearm = remember { TerminalRearm() }
+    val watchdog = remember { StallWatchdog() }
     val reduced = remember { systemReducedMotion(context) }
     val whoop = remember(reduced) { WhoopChoreographer(reducedMotion = reduced) }
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
@@ -237,6 +243,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
                     // The camera thread and the UI reset share the machine; one lock orders them (audit B-2).
                     val (s, held) = synchronized(machine) {
                         if (rearm.shouldReset(machine.state, obs)) machine.reset()
+                        watchdog.onObservation(obs.timestampMs, SystemClock.uptimeMillis())
                         machine.onObservation(obs) to machine.heldPhotoId()
                     }
                     main.execute {
@@ -273,6 +280,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             synchronized(machine) {
                 machine.reset()
                 rearm.clear()
+                watchdog.reset()
             }
             whoop.reset()
             session.reset()
@@ -289,6 +297,21 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     }
 
     val running = modeActive && hasCamera
+
+    // A camera that stops delivering frames still times a held photo out (GestureEvent.Tick).
+    LaunchedEffect(running, receiveMode) {
+        if (!running || receiveMode) return@LaunchedEffect
+        while (true) {
+            delay(STALL_POLL_MS)
+            val now = SystemClock.uptimeMillis()
+            val ticked = synchronized(machine) {
+                val ts = watchdog.tickTimestamp(now) ?: return@synchronized null
+                machine.onTick(ts) to machine.heldPhotoId()
+            } ?: continue
+            session.onSenderState(ticked.first, ticked.second)
+            gestureState = ticked.first
+        }
+    }
     val heldImage = shelf.firstOrNull { it.id.toString() == lastHeld }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
