@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Profile, Settings
@@ -152,3 +153,43 @@ def test_pairing_code_from_revoked_device(client: TestClient, register: Any) -> 
     code = client.post("/api/v1/devices/pairing/code", headers=b.headers).json()["code"]
     client.post("/api/v1/devices/me/revoke", headers=b.headers)
     assert client.post("/api/v1/devices/pairing/claim", headers=a.headers, json={"code": code}).status_code == 404
+
+
+def test_device_list_pages_by_device_id(client: TestClient, register: Any, pair: Any) -> None:
+    a = register("A")
+    others = [register(f"P{i}") for i in range(4)]
+    for o in others:
+        pair(a, o)
+    want = sorted(o.device_id for o in others)
+    full = client.get("/api/v1/devices", headers=a.headers).json()
+    assert [d["device_id"] for d in full] == want
+    seen: list[str] = []
+    after: str | None = None
+    for _ in range(10):  # bounded: a broken cursor must fail, not hang
+        params: dict[str, Any] = {"limit": 3}
+        if after is not None:
+            params["after"] = after
+        page = client.get("/api/v1/devices", headers=a.headers, params=params).json()
+        assert len(page) <= 3
+        if not page:
+            break
+        seen += [d["device_id"] for d in page]
+        after = page[-1]["device_id"]
+    assert seen == want
+
+
+def test_device_list_page_skips_revoked_without_shrinking(client: TestClient, register: Any, pair: Any) -> None:
+    a = register("A")
+    others = [register(f"R{i}") for i in range(4)]
+    for o in others:
+        pair(a, o)
+    ordered = sorted(others, key=lambda o: o.device_id)
+    assert client.post("/api/v1/devices/me/revoke", headers=ordered[0].headers).status_code == 204
+    page = client.get("/api/v1/devices", headers=a.headers, params={"limit": 2}).json()
+    assert [d["device_id"] for d in page] == [ordered[1].device_id, ordered[2].device_id]
+
+
+@pytest.mark.parametrize("limit", [0, 201, -1])
+def test_device_list_rejects_bad_limit(client: TestClient, register: Any, limit: int) -> None:
+    a = register("A")
+    assert client.get("/api/v1/devices", headers=a.headers, params={"limit": limit}).status_code == 422

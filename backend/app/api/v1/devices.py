@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.deps import AuthDep, ContainerDep
@@ -126,9 +127,19 @@ async def claim_pairing_code(body: PairingClaimRequest, auth: AuthDep, container
 
 
 @router.get("", response_model=list[PeerDevice])
-async def list_paired_devices(auth: AuthDep, container: ContainerDep) -> list[PeerDevice]:
+async def list_paired_devices(
+    auth: AuthDep,
+    container: ContainerDep,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    after: Annotated[str | None, Query(max_length=64)] = None,
+) -> list[PeerDevice]:
+    """Keyset page of paired devices ordered by device_id; pass the last id as `after` for the next page."""
     result: list[PeerDevice] = []
     for peer_id in await container.pairing.peers(auth.device_id):
+        if after is not None and peer_id <= after:
+            continue
+        if len(result) >= limit:
+            break
         peer = await container.devices.get(peer_id)
         if peer is None or peer.revoked:
             continue

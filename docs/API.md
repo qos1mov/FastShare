@@ -39,13 +39,13 @@ The server stores only the SHA-256 of the token. Validation errors return `422` 
 | POST | `/api/v1/devices/me/revoke` | auth | none | 204 |
 | POST | `/api/v1/devices/pairing/code` | auth | none | 201 `PairingCodeResponse`: `code`, `expires_at` |
 | POST | `/api/v1/devices/pairing/claim` | auth | `PairingClaimRequest`: `code` | `PairingClaimResponse`: `peer_device_id` |
-| GET | `/api/v1/devices` | auth | none | list of `PeerDevice`: `device_id`, `name`, `platform`, `online` (paired devices only) |
+| GET | `/api/v1/devices` | auth | query `limit` (1-200, default 100), `after` (last `device_id` of the previous page); ordered by `device_id` | list of `PeerDevice`: `device_id`, `name`, `platform`, `online` (paired devices only) |
 
 ## Transfers
 
 | Method | Path | Auth | Request | Response |
 |--------|------|------|---------|----------|
-| POST | `/api/v1/transfers` | auth | `CreateTransferRequest`: `target_device_id`, `filename`, `mime_type`, `size_bytes`, `sha256`, `held`; optional header `Idempotency-Key` | 201 `TransferView` |
+| POST | `/api/v1/transfers` | auth | `CreateTransferRequest`: `target_device_id`, `filename`, `mime_type`, `size_bytes`, `sha256`, `held`; optional header `Idempotency-Key` | 201 `TransferView`; the same key with the same body returns the stored transfer, with a different body 409 |
 | GET | `/api/v1/transfers/{transfer_id}` | auth | none | `TransferView` |
 | PUT | `/api/v1/transfers/{transfer_id}/content` | auth | raw body (source only) | `TransferView` |
 | POST | `/api/v1/transfers/{transfer_id}/accept` | auth | none (receiver) | `GrantResponse`: `transfer_id`, `grant`, `expires_at` |
