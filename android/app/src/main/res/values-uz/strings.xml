@@ -46,6 +46,8 @@
     <string name="hand_stop">To\'xtatish</string>
     <string name="hand_grant_camera">Kameraga ruxsat berish</string>
     <string name="hand_camera_error">Kamerani ishga tushirib bo\'lmadi.</string>
+    <string name="hand_camera_blocked">FastShare uchun kamera ruxsati o\'chirilgan. Uni Sozlamalarda yoqing.</string>
+    <string name="hand_open_settings">Sozlamalarni ochish</string>
     <string name="hand_no_photo">Ushlash uchun rasm yo\'q. Galereyada rasmlarga ruxsat bering, keyin qo\'lingizni ko\'rsating.</string>
     <string name="hand_state_off">Qo\'l bilan uzatish o\'chiq.</string>
     <string name="hand_state_idle">Qo\'lingizni old kameraga ko\'rsating.</string>

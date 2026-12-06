@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -71,6 +72,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.fastshare.app.R
 import com.fastshare.app.appContainer
+import com.fastshare.app.camera.CameraAccess
+import com.fastshare.app.camera.CameraAccessPolicy
 import com.fastshare.app.camera.HandTrackingController
 import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.core.HandModeSupport
@@ -145,11 +148,9 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     val owner = LocalLifecycleOwner.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    var hasCamera by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        )
-    }
+    var hasCamera by remember { mutableStateOf(cameraGranted(context)) }
+    var cameraAsked by rememberSaveable { mutableStateOf(false) }
+    var cameraBlocked by rememberSaveable { mutableStateOf(false) }
     var modeActive by rememberSaveable { mutableStateOf(false) }
     var receiveMode by rememberSaveable { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf(false) }
@@ -166,7 +167,12 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     SideEffect { receiveFlag.set(receiveMode) }
 
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        cameraAsked = true
         hasCamera = granted
+        val rationale = context.findActivity()?.let {
+            ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
+        } ?: false
+        cameraBlocked = CameraAccessPolicy.resolve(granted, cameraAsked, rationale) == CameraAccess.BLOCKED
         if (granted) modeActive = true
     }
 
@@ -268,7 +274,17 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
 
     // Leaving the foreground turns the mode off, so the camera never resumes on its own.
     DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) modeActive = false }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> modeActive = false
+                // Settings may have granted or revoked the camera while the app was away.
+                Lifecycle.Event.ON_RESUME -> {
+                    hasCamera = cameraGranted(context)
+                    if (hasCamera) cameraBlocked = false
+                }
+                else -> Unit
+            }
+        }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
@@ -404,6 +420,8 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             hasCamera = hasCamera,
             modeActive = modeActive,
             onGrantCamera = { cameraLauncher.launch(Manifest.permission.CAMERA) },
+            cameraBlocked = cameraBlocked,
+            onOpenSettings = { context.openAppSettings() },
             onStart = { modeActive = true },
             onStop = { modeActive = false },
             extraStatus = dropStatusText(dropStatus, receiveMode, running, hasPeers = peers.isNotEmpty())
@@ -511,7 +529,9 @@ fun HandStatusCard(
     onStart: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
-    extraStatus: String? = null
+    extraStatus: String? = null,
+    cameraBlocked: Boolean = false,
+    onOpenSettings: () -> Unit = {}
 ) {
     Card(modifier = modifier.fillMaxWidth().padding(16.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -534,7 +554,17 @@ fun HandStatusCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            if (!hasCamera && cameraBlocked) {
+                Text(
+                    text = stringResource(R.string.hand_camera_blocked),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
             when {
+                !hasCamera && cameraBlocked -> Button(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text(stringResource(R.string.hand_open_settings)) }
                 !hasCamera -> Button(
                     onClick = onGrantCamera,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -592,3 +622,20 @@ fun HandModeUnavailable(capability: CapabilityProfile, modifier: Modifier = Modi
 
 private fun systemReducedMotion(context: Context): Boolean =
     Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
+private fun cameraGranted(context: android.content.Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun android.content.Context.openAppSettings() {
+    val intent = android.content.Intent(
+        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        android.net.Uri.fromParts("package", packageName, null)
+    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    startActivity(intent)
+}

@@ -207,6 +207,33 @@ class ScreensUiTest {
         rule.onNodeWithText("Rasmlaringiz shu telefonda qoladi").assertIsDisplayed()
         assertClickablesAtLeast48dp()
     }
+
+    @Test
+    fun handModeCameraBlockedOffersSettings() {
+        var opened = 0
+        var asked = 0
+        show {
+            HandStatusCard(
+                running = false,
+                cameraError = false,
+                selectedPhotoId = null,
+                gestureState = GestureState.IDLE,
+                capability = CapabilityProfile(HandModeSupport.SUPPORTED, UnsupportedReason.NONE),
+                hasCamera = false,
+                modeActive = false,
+                onGrantCamera = { asked++ },
+                onStart = {},
+                onStop = {},
+                cameraBlocked = true,
+                onOpenSettings = { opened++ }
+            )
+        }
+        rule.onNodeWithText(str(R.string.hand_camera_blocked)).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.hand_open_settings)).performClick()
+        assertEquals(1, opened)
+        assertEquals(0, asked)
+        assertClickablesAtLeast48dp()
+    }
 }
 
 private fun androidx.compose.ui.test.SemanticsNodeInteraction.performClickCompat() {

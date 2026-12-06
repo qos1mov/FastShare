@@ -47,6 +47,8 @@
     <string name="hand_stop">Stop</string>
     <string name="hand_grant_camera">Allow camera</string>
     <string name="hand_camera_error">The camera could not start.</string>
+    <string name="hand_camera_blocked">Camera access is turned off for FastShare. Turn it on in Settings.</string>
+    <string name="hand_open_settings">Open Settings</string>
     <string name="hand_no_photo">No photos to grab yet. Allow photo access in the Gallery, then show your hand.</string>
     <string name="hand_state_off">Hand Transfer Mode is off.</string>
     <string name="hand_state_idle">Show your hand to the front camera.</string>
