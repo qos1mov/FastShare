@@ -94,3 +94,30 @@ Measured before the Stage A commits; those commits contain exactly the code meas
 Count deltas: backend 134 to 140 unit (+2 test_correlation slow-upload window, +4 test_download_retry). Android `@Test` count was 187 at 5b273da, 234 at ec0062f (HandDropLogicTest, HandDropSessionTest, RealDropPortTest, SourceReleaseWindowTest, WhoopMotionTest, DisplayGeometryTest) and 246 with the Stage A work (ReceiverChoiceTest 5, TerminalRearmTest 6, HandDropSessionTest +1).
 
 Triage: all 13 uncommitted files were kept and finished (audit B-1 receiver choice, B-2 stopped-session results dropped, B-6 window after slow upload, B-7 download retry grant, B-8 re-arm after a finished gesture, B-10 named landing photo). None reverted. No TODO, FIXME, @Ignore, pytest.skip, print(, 10.0.2.2, readBytes or `!!` in them. en/uz string keys match (app_name is translatable=false).
+
+## Stage B progress (2026-12-06, HEAD 4ce71c2)
+
+Local services as in Stage A (PostgreSQL 55440, Redis 56390, 127.0.0.1 only). No device attached.
+
+| Check | Result | Counts |
+|-------|--------|--------|
+| ruff format / ruff check / mypy app | exit 0 | 37 files formatted; 23 source files, no issues |
+| pytest unit | exit 0 | 151 passed, 7 deselected (+8 test_rate_limits, +3 test_api_doc_contract) |
+| alembic upgrade head + pytest -m integration | exit 0 | 7 passed |
+| Gradle `ktlintCheck testDebugUnitTest lintDebug assembleDebug assembleRelease` | GRADLE_EXIT=0 (4m 37s, log /tmp/fs-gradle-chainB2.log) | 32 suites, 275 tests (266 JVM + 9 Robolectric), 0 failures/errors/skipped |
+| Android lint | 0 errors | 25 warnings, 1 info (unchanged) |
+
+Android count deltas: 246 to 262 (+4 GestureStateMachineExhaustiveTest, +2 TerminalRearmTableTest, +4 StallWatchdogTest, +1 ReceiverChoiceTableTest, +3 HandDropSessionTransitionTableTest, +2 StallCancelDedupeTest), then 275 (+7 RetryPolicyTest, +6 TransferRepositoryReceiveTest).
+
+Mutation spot-checks (each file backed up, mutated, restored and compared with cmp):
+
+| Mutant | Result |
+|--------|--------|
+| HandDropSession.cancelHeld without the carriesPhoto guard | killed: StallCancelDedupeTest 2 failures |
+| HandDropSession.onSenderState without `if (before == next) return` | equivalent (coordinator ignores CANCELLED to CANCELLED; haptic NONE) |
+| RetryPolicy: IOException not retryable | killed: 3 failures |
+| RetryPolicy: Retry-After ignored | killed: 2 failures |
+| transfers router without the per-device limit dependency | killed: 2 failures |
+| ratelimit acquire rounding floor instead of ceil | killed: 2 failures |
+
+A Gradle run with `-x downloadHandModel` fails in mergeDebugAssets before any test runs; such a run is never counted as a killed mutant.

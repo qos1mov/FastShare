@@ -14,3 +14,4 @@ This file exists for session recovery. Detailed status: `docs/PROJECT_STATUS.md`
 - Untracked ROADMAP.MD is the user's directive; never commit or modify it.
 - Gradle: one build at a time, detached with setsid nohup ... < /dev/null & to /tmp/fs-gradle-*.log.
 - Final production mission: Stage A done (see docs/TESTING.md "Stage A baseline"): backend 140 unit + 7 integration, Android 246 tests (237 JVM + 9 Robolectric), lint 0 errors / 25 warnings, release APK R8 unsigned locally; actionlint not installed. Next: Stage B.
+- Stage B in progress (2026-12-06, HEAD 4ce71c2, main 15 ahead of origin/main, unpushed): backend 151 unit + 7 integration, ruff/mypy clean; Android 275 tests (266 JVM + 9 Robolectric), lint 0 errors / 25 warnings, GRADLE_EXIT=0. Open Stage B items are listed in NEXT_STEPS.md. Merge to main and any release need explicit user permission.

@@ -1,6 +1,6 @@
 # FastShare Next Steps
 
-Resume from the first unchecked item. Every checked box is backed by a commit and a measured run recorded in `docs/TESTING.md`. Last updated 2026-12-04.
+Resume from the first unchecked item. Every checked box is backed by a commit and a measured run recorded in `docs/TESTING.md`. Last updated 2026-12-06.
 
 - [x] Stage A: audit, push rights, CI failure causes (YAML parse error at ci.yml:33, obsolete `sdkmanager tools`)
 - [x] Gesture state machine fix, 51 tests
@@ -28,7 +28,17 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
 ## Final production mission (FastShare_FINAL_PRODUCTION_PROMPT.md)
 
 - [x] Stage A (2026-12-06): baseline and triage; Hand Transfer work committed; measured table in docs/TESTING.md (backend 140 unit + 7 integration, Android 246 tests incl. 9 Robolectric, GRADLE_EXIT=0, repo_validate OK; actionlint not run, tool missing)
-- [ ] Stage B: finish and harden Hand Transfer (edge cases, exhaustive state-machine tests, API.md vs OpenAPI)
+- [ ] Stage B (in progress): finish and harden Hand Transfer
+  - [x] StallWatchdog: a stalled camera times a held photo out; repeated CANCELLED withdraws once (07d52d5)
+  - [x] Exhaustive gesture, rearm, receiver choice and session tables; docs/HAND_TRANSFER.md matrix (90ca4c5, a95c3e4)
+  - [x] Client RetryPolicy: create keeps one Idempotency-Key, download restarts, failed PUT not replayed, 429 Retry-After (f2443ed)
+  - [x] Backend per-device limit on /api/v1/transfers, 429 + Retry-After; registration Retry-After (6fd6ff4)
+  - [x] docs/API.md == /openapi.json contract test, Rate limits section (d398fe0)
+  - [ ] 10.0.2.2 in tracked test/docs: replace the test literal, document the debug default decision
+  - [ ] Idempotency-Key reused with a different payload (409); pagination of list routes
+  - [ ] Camera lifecycle: permanent denial Settings path, revoke on resume, camera in use, orientation, process death
+  - [ ] DropChainTest (pick, hold, release, correlate, authorize, download with fakes)
+  - [ ] Large file constant-memory, per-MIME, EXIF decision, storage full, typed UI errors, MediaStore 26-28
 - [ ] Stage C: backend production hardening
 - [ ] Stage D: Android production hardening (incl. the 25 lint warnings)
 - [ ] Stage E: CI/CD and release (push to a branch, green GitHub CI)
