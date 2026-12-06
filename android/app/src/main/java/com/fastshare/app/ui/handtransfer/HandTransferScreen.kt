@@ -20,17 +20,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -103,15 +104,20 @@ import com.fastshare.app.gesture.ZoneHitTester
 import com.fastshare.app.network.PeerDevice
 import com.fastshare.app.transfer.TransferErrors
 import com.fastshare.app.transfer.TransferFailure
+import com.fastshare.app.ui.components.ContentMaxWidth
+import com.fastshare.app.ui.components.Measure
+import com.fastshare.app.ui.components.PrimaryButton
+import com.fastshare.app.ui.components.ScreenHeader
+import com.fastshare.app.ui.components.ScreenMargin
+import com.fastshare.app.ui.components.SecondaryButton
 import com.fastshare.app.ui.messageRes
 import com.fastshare.app.ui.settings.labelRes
+import com.fastshare.app.ui.theme.Timeless
 import com.google.mediapipe.tasks.core.Delegate
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlinx.coroutines.delay
-
-private val CameraActive = Color(0xFFDC2626)
 
 private const val SHELF_COUNT = 12
 private const val THUMBNAIL_PX = 256
@@ -341,23 +347,14 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     }
     val heldImage = shelf.firstOrNull { it.id.toString() == lastHeld }
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.hand_transfer_mode),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f)
-            )
+        ScreenHeader(stringResource(R.string.hand_transfer_mode)) {
             if (running) {
                 val label = stringResource(R.string.hand_camera_on)
                 Box(
-                    Modifier.size(10.dp).clip(CircleShape).background(CameraActive)
+                    Modifier.size(8.dp).clip(CircleShape).background(Timeless.Error)
                         .semantics { contentDescription = label }
                 )
-                Spacer(Modifier.width(8.dp))
-                Text(label, style = MaterialTheme.typography.labelMedium)
+                Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 8.dp))
             }
         }
         Row(
@@ -373,7 +370,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
         }
 
         Box(
-            modifier = Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surfaceVariant)
+            modifier = Modifier.fillMaxWidth().weight(1f).background(Timeless.Secondary)
                 .onGloballyPositioned { c ->
                     val p = c.positionInRoot()
                     geo.x = p.x
@@ -417,7 +414,8 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
                 Text(
                     text = stringResource(R.string.hand_privacy),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.widthIn(max = ContentMaxWidth).verticalScroll(rememberScrollState()).padding(24.dp)
                 )
             }
         }
@@ -552,54 +550,62 @@ fun HandStatusCard(
     onOpenSettings: () -> Unit = {},
     cameraFailure: CameraFailure? = null
 ) {
-    Card(modifier = modifier.fillMaxWidth().padding(16.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = if (cameraError && cameraFailure != null) {
-                    stringResource(cameraFailure.messageRes())
-                } else {
-                    statusText(running, cameraError, selectedPhotoId, gestureState)
-                },
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-            )
-            extraStatus?.let {
+    Measure(modifier) {
+        Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(modifier = Modifier.fillMaxWidth().padding(ScreenMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = if (cameraError && cameraFailure != null) {
+                        stringResource(cameraFailure.messageRes())
+                    } else {
+                        statusText(running, cameraError, selectedPhotoId, gestureState)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (cameraError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
-            }
-            if (capability.support == HandModeSupport.DEGRADED) {
-                Text(
-                    text = stringResource(capability.labelRes()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (!hasCamera && cameraBlocked) {
-                Text(
-                    text = stringResource(R.string.hand_camera_blocked),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            when {
-                !hasCamera && cameraBlocked -> Button(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.hand_open_settings)) }
-                !hasCamera -> Button(
-                    onClick = onGrantCamera,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.hand_grant_camera)) }
-                !modeActive -> Button(
-                    onClick = onStart,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text(stringResource(if (cameraError) R.string.action_retry else R.string.hand_start)) }
-                else -> OutlinedButton(
-                    onClick = onStop,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.hand_stop)) }
+                extraStatus?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
+                if (capability.support == HandModeSupport.DEGRADED) {
+                    Text(
+                        text = stringResource(capability.labelRes()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Timeless.Warning
+                    )
+                }
+                if (!hasCamera && cameraBlocked) {
+                    Text(
+                        text = stringResource(R.string.hand_camera_blocked),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                when {
+                    !hasCamera && cameraBlocked -> PrimaryButton(
+                        text = stringResource(R.string.hand_open_settings),
+                        onClick = onOpenSettings,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    !hasCamera -> PrimaryButton(
+                        text = stringResource(R.string.hand_grant_camera),
+                        onClick = onGrantCamera,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    !modeActive -> PrimaryButton(
+                        text = stringResource(if (cameraError) R.string.action_retry else R.string.hand_start),
+                        onClick = onStart,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    else -> SecondaryButton(
+                        text = stringResource(R.string.hand_stop),
+                        onClick = onStop,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     }
@@ -629,17 +635,24 @@ private fun statusText(running: Boolean, cameraError: Boolean, photo: String?, s
 /** Shown instead of the camera when this phone cannot run Hand Mode; the reason is stated. */
 @Composable
 fun HandModeUnavailable(capability: CapabilityProfile, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(stringResource(R.string.hand_transfer_mode), style = MaterialTheme.typography.titleLarge)
-        Text(
-            text = stringResource(capability.labelRes()),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error
-        )
-        Text(stringResource(R.string.hand_unsupported_hint), style = MaterialTheme.typography.bodyMedium)
+    Column(modifier = modifier.fillMaxSize()) {
+        ScreenHeader(stringResource(R.string.hand_transfer_mode))
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Measure {
+                Column(Modifier.padding(horizontal = ScreenMargin, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        text = stringResource(capability.labelRes()),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        stringResource(R.string.hand_unsupported_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }
 

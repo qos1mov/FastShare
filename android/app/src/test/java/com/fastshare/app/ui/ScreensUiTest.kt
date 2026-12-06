@@ -57,7 +57,7 @@ class ScreensUiTest {
     private fun str(id: Int, vararg args: Any): String = rule.activity.getString(id, *args)
 
     private fun show(body: @Composable () -> Unit) {
-        rule.setContent { FastShareTheme(dynamicColor = false) { body() } }
+        rule.setContent { FastShareTheme { body() } }
     }
 
     private fun assertClickablesAtLeast48dp() {

@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">FastShare</string>
     <string name="hand_transfer_mode">Hand Transfer Mode</string>
+    <string name="nav_hand_mode">Hand Mode</string>
     <string name="gallery">Gallery</string>
     <string name="devices">Devices</string>
     <string name="settings">Settings</string>
