@@ -74,6 +74,8 @@ import com.fastshare.app.R
 import com.fastshare.app.appContainer
 import com.fastshare.app.camera.CameraAccess
 import com.fastshare.app.camera.CameraAccessPolicy
+import com.fastshare.app.camera.CameraFailure
+import com.fastshare.app.camera.CameraFailures
 import com.fastshare.app.camera.HandTrackingController
 import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.core.HandModeSupport
@@ -154,6 +156,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     var modeActive by rememberSaveable { mutableStateOf(false) }
     var receiveMode by rememberSaveable { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf(false) }
+    var cameraFailure by remember { mutableStateOf<CameraFailure?>(null) }
     var gestureState by remember { mutableStateOf(GestureState.IDLE) }
     var shelf by remember { mutableStateOf<List<GalleryImage>>(emptyList()) }
     var dropStatus by remember { mutableStateOf(DropStatusKind.NONE) }
@@ -265,6 +268,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             onError = {
                 main.execute {
                     cameraError = true
+                    cameraFailure = CameraFailures.classify(it)
                     modeActive = false
                 }
             },
@@ -304,6 +308,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             dropStatus = DropStatusKind.NONE
             lastHeld = null
             cameraError = false
+            cameraFailure = null
             controller.start(previewView)
         }
         onDispose {
@@ -422,6 +427,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             onGrantCamera = { cameraLauncher.launch(Manifest.permission.CAMERA) },
             cameraBlocked = cameraBlocked,
             onOpenSettings = { context.openAppSettings() },
+            cameraFailure = cameraFailure,
             onStart = { modeActive = true },
             onStop = { modeActive = false },
             extraStatus = dropStatusText(dropStatus, receiveMode, running, hasPeers = peers.isNotEmpty())
@@ -531,12 +537,17 @@ fun HandStatusCard(
     modifier: Modifier = Modifier,
     extraStatus: String? = null,
     cameraBlocked: Boolean = false,
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    cameraFailure: CameraFailure? = null
 ) {
     Card(modifier = modifier.fillMaxWidth().padding(16.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = statusText(running, cameraError, selectedPhotoId, gestureState),
+                text = if (cameraError && cameraFailure != null) {
+                    stringResource(cameraFailure.messageRes())
+                } else {
+                    statusText(running, cameraError, selectedPhotoId, gestureState)
+                },
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
@@ -638,4 +649,12 @@ private fun android.content.Context.openAppSettings() {
         android.net.Uri.fromParts("package", packageName, null)
     ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
     startActivity(intent)
+}
+
+private fun CameraFailure.messageRes(): Int = when (this) {
+    CameraFailure.IN_USE -> R.string.hand_camera_in_use
+    CameraFailure.DISABLED -> R.string.hand_camera_disabled
+    CameraFailure.NO_CAMERA -> R.string.hand_camera_missing
+    CameraFailure.MODEL -> R.string.hand_camera_model
+    CameraFailure.OTHER -> R.string.hand_camera_error
 }

@@ -49,6 +49,10 @@
     <string name="hand_camera_error">The camera could not start.</string>
     <string name="hand_camera_blocked">Camera access is turned off for FastShare. Turn it on in Settings.</string>
     <string name="hand_open_settings">Open Settings</string>
+    <string name="hand_camera_in_use">Another app is using the camera. Close it and try again.</string>
+    <string name="hand_camera_disabled">The camera is blocked on this phone (device policy or Do Not Disturb).</string>
+    <string name="hand_camera_missing">This phone has no front camera, so Hand Mode cannot run. Use the Gallery to send.</string>
+    <string name="hand_camera_model">The hand tracking model could not load. Try again.</string>
     <string name="hand_no_photo">No photos to grab yet. Allow photo access in the Gallery, then show your hand.</string>
     <string name="hand_state_off">Hand Transfer Mode is off.</string>
     <string name="hand_state_idle">Show your hand to the front camera.</string>

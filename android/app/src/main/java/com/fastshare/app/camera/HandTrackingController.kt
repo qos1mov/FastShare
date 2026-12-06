@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -12,6 +13,8 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import com.fastshare.app.BuildConfig
 import com.fastshare.app.gesture.HandFrame
 import com.fastshare.app.gesture.HandObservation
@@ -52,6 +55,8 @@ class HandTrackingController(
     private var landmarker: HandLandmarker? = null
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
+    private var cameraState: LiveData<CameraState>? = null
+    private var stateObserver: Observer<CameraState>? = null
     private val rotation = AtomicInteger(0)
     private var lastTimestampMs = 0L
 
@@ -77,7 +82,7 @@ class HandTrackingController(
             landmarker = createLandmarker(gen)
         } catch (e: Exception) {
             stop()
-            onError(e)
+            onError(CameraFailureException(CameraFailure.MODEL, e))
             return
         }
         val future = ProcessCameraProvider.getInstance(context)
@@ -95,7 +100,13 @@ class HandTrackingController(
                 a.setAnalyzer(exec) { proxy -> analyze(proxy) }
                 analysis = a
                 p.unbindAll()
-                p.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, a)
+                if (!p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)) throw CameraFailureException(CameraFailure.NO_CAMERA)
+                val camera = p.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, a)
+                val live = camera.cameraInfo.cameraState
+                val observer = Observer<CameraState> { state -> onCameraState(state) }
+                live.observe(lifecycleOwner, observer)
+                cameraState = live
+                stateObserver = observer
             } catch (e: Exception) {
                 stop()
                 onError(e)
@@ -110,6 +121,9 @@ class HandTrackingController(
             generation.incrementAndGet()
             mapper.reset()
         }
+        stateObserver?.let { cameraState?.removeObserver(it) }
+        stateObserver = null
+        cameraState = null
         analysis?.clearAnalyzer()
         analysis = null
         provider?.unbindAll()
@@ -127,6 +141,15 @@ class HandTrackingController(
         }
         stats.reset()
         lifecycleOwner.lifecycle.removeObserver(this)
+    }
+
+    /** A camera taken by another app or blocked by policy stops Hand Mode with a typed error. */
+    private fun onCameraState(state: CameraState) {
+        val error = state.error ?: return
+        val kind = CameraFailures.fromStateError(error.code) ?: return
+        if (!isRunning) return
+        stop()
+        onError(CameraFailureException(kind, error.cause))
     }
 
     override fun onStop(owner: LifecycleOwner) {

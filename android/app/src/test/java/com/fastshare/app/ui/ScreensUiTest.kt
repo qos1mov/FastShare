@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fastshare.app.R
+import com.fastshare.app.camera.CameraFailure
 import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.core.HandModeSupport
 import com.fastshare.app.core.UnsupportedReason
@@ -232,6 +233,28 @@ class ScreensUiTest {
         rule.onNodeWithText(str(R.string.hand_open_settings)).performClick()
         assertEquals(1, opened)
         assertEquals(0, asked)
+        assertClickablesAtLeast48dp()
+    }
+
+    @Test
+    fun handModeCameraInUseShowsItsOwnMessage() {
+        show {
+            HandStatusCard(
+                running = false,
+                cameraError = true,
+                selectedPhotoId = null,
+                gestureState = GestureState.IDLE,
+                capability = CapabilityProfile(HandModeSupport.SUPPORTED, UnsupportedReason.NONE),
+                hasCamera = true,
+                modeActive = false,
+                onGrantCamera = {},
+                onStart = {},
+                onStop = {},
+                cameraFailure = CameraFailure.IN_USE
+            )
+        }
+        rule.onNodeWithText(str(R.string.hand_camera_in_use)).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.action_retry)).assertHasClickAction()
         assertClickablesAtLeast48dp()
     }
 }
