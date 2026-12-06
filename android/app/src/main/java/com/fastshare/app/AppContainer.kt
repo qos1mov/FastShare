@@ -9,9 +9,11 @@ import com.fastshare.app.device.PrefsSessionStorage
 import com.fastshare.app.gallery.GalleryRepository
 import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.NetworkModule
+import com.fastshare.app.transfer.MediaStorePendingWriter
 import com.fastshare.app.transfer.TransferRepository
 import com.fastshare.app.update.UpdateChecker
 import com.fastshare.app.update.UpdateFlow
+import java.io.File
 import okhttp3.OkHttpClient
 
 /**
@@ -33,7 +35,12 @@ class AppContainer(context: Context) {
 
     val webSocketUrl: String = NetworkModule.webSocketUrl(BuildConfig.API_BASE_URL)
 
-    val transfers: TransferRepository = TransferRepository(api, session, appContext.contentResolver)
+    val transfers: TransferRepository = TransferRepository(
+        api,
+        session,
+        appContext.contentResolver,
+        media = MediaStorePendingWriter(appContext.contentResolver, File(appContext.cacheDir, "incoming"))
+    )
 
     val gallery: GalleryRepository = GalleryRepository(appContext)
 
