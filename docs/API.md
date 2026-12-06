@@ -66,6 +66,18 @@ Non-participants get `404` for every transfer route, so a guessed ID looks the s
 2. When the hand leaves the source screen, the source calls `hand-left`.
 3. The receiver calls `release` inside the correlation window (`gesture_correlation_window_seconds`, default 8 s). The newest matching `hand-left` wins, the transfer is accepted and a grant is returned. Replays and concurrent releases get no second grant.
 
+## Rate limits
+
+Token buckets, refilled continuously over one minute. A limited call gets `429` with a `Retry-After` header (whole seconds until the next token) and a JSON `detail`.
+
+| Scope | Routes | Setting (env) | Default |
+|-------|--------|---------------|---------|
+| per device | every `/api/v1/transfers` route | `FASTSHARE_TRANSFER_RATE_PER_DEVICE_PER_MINUTE` | 120 |
+| per client IP | `POST /api/v1/devices/register` | `FASTSHARE_REGISTER_RATE_PER_IP_PER_MINUTE` | 10 |
+| global | `POST /api/v1/devices/register` | `FASTSHARE_REGISTER_RATE_GLOBAL_PER_MINUTE` | 600 |
+
+Authentication runs first, so a call without a valid token gets `401` and is not charged. The buckets are in-process: with more than one worker each worker counts on its own. The Android client retries `429` after `Retry-After` (capped at 8 s) and `5xx` with backoff, for transfer creation (same `Idempotency-Key`) and downloads only.
+
 ## WebSocket
 
 `WS /api/v1/ws`
