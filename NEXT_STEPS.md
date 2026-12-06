@@ -39,7 +39,7 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
   - [x] Camera permission: CameraAccessPolicy (ASK/BLOCKED), Open Settings after a permanent denial, re-check on ON_RESUME; StringParityTest for values/ vs values-uz/
   - [x] Typed camera failures: in use, disabled, no front camera, model (039cc60)
   - [ ] Camera lifecycle: orientation, process death, camera binder leak test
-  - [ ] DropChainTest (pick, hold, release, correlate, authorize, download with fakes)
+  - [x] DropChainTest: full drop and cancel through real HandDropSession/RealDropPort/TransferRepository over a fake backend (Android 286 tests)
   - [ ] Large file constant-memory, per-MIME, EXIF decision, storage full, typed UI errors, MediaStore 26-28
 - [ ] Stage C: backend production hardening
 - [ ] Stage D: Android production hardening (incl. the 25 lint warnings)
