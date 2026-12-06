@@ -25,7 +25,8 @@ class HandDropSession(
     private val save: suspend (ReleaseResponse) -> String,
     private val onStatus: (DropStatusKind) -> Unit,
     private val onHaptic: (HapticCue) -> Unit,
-    private val onSaved: (String) -> Unit
+    private val onSaved: (String) -> Unit,
+    private val onFailure: (Throwable) -> Unit = {}
 ) {
     /** The paired phone the photo is bound to; null until the Devices list has one. */
     @Volatile
@@ -88,6 +89,7 @@ class HandDropSession(
 
     private fun onEvent(event: DropEvent) {
         onStatus(DropStatus.of(event))
+        if (event is DropEvent.Failed) onFailure(event.error)
         if (event !is DropEvent.Received) return
         val claim = takeClaim(event.transferId) ?: return
         saves += scope.launch {
@@ -97,6 +99,7 @@ class HandDropSession(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                onFailure(e)
                 onStatus(DropStatusKind.FAILED)
             }
         }

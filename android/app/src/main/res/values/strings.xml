@@ -108,4 +108,9 @@
     <string name="hand_choose_receiver">Choose which paired phone gets the photo.</string>
     <string name="hand_landing_photo">Received photo</string>
     <string name="hand_shelf_title">Photos you can grab</string>
+    <string name="transfer_error_storage_full">Not enough storage on this phone to save the photo.</string>
+    <string name="transfer_error_integrity">The photo arrived damaged and was not saved.</string>
+    <string name="transfer_error_rate_limited">Too many transfers right now. Wait a moment and try again.</string>
+    <string name="transfer_error_server">The FastShare server had a problem. Try again later.</string>
+    <string name="transfer_error_not_found">This transfer is no longer available.</string>
 </resources>

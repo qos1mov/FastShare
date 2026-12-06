@@ -52,6 +52,8 @@ import com.fastshare.app.gallery.GalleryRepository
 import com.fastshare.app.network.PeerDevice
 import com.fastshare.app.transfer.FileTooLargeException
 import com.fastshare.app.transfer.SendResult
+import com.fastshare.app.transfer.TransferErrors
+import com.fastshare.app.ui.messageRes
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
@@ -147,7 +149,7 @@ fun GalleryScreen() {
             } catch (e: SessionUnavailableException) {
                 context.getString(R.string.error_session)
             } catch (e: Exception) {
-                context.getString(R.string.transfer_failed)
+                context.getString(TransferErrors.classify(e).messageRes())
             } finally {
                 sending = false
             }

@@ -101,6 +101,9 @@ import com.fastshare.app.gesture.TerminalRearm
 import com.fastshare.app.gesture.Viewport
 import com.fastshare.app.gesture.ZoneHitTester
 import com.fastshare.app.network.PeerDevice
+import com.fastshare.app.transfer.TransferErrors
+import com.fastshare.app.transfer.TransferFailure
+import com.fastshare.app.ui.messageRes
 import com.fastshare.app.ui.settings.labelRes
 import com.google.mediapipe.tasks.core.Delegate
 import java.util.concurrent.atomic.AtomicBoolean
@@ -160,6 +163,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     var gestureState by remember { mutableStateOf(GestureState.IDLE) }
     var shelf by remember { mutableStateOf<List<GalleryImage>>(emptyList()) }
     var dropStatus by remember { mutableStateOf(DropStatusKind.NONE) }
+    var dropFailure by remember { mutableStateOf<TransferFailure?>(null) }
     var lastHeld by remember { mutableStateOf<String?>(null) }
     var landingUri by remember { mutableStateOf<String?>(null) }
     var landingToken by remember { mutableStateOf(0) }
@@ -205,6 +209,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             takeClaim = port::takeClaim,
             save = { container.transfers.receiveReleased(it) },
             onStatus = { dropStatus = it },
+            onFailure = { dropFailure = TransferErrors.classify(it) },
             onHaptic = { performHaptic(view, it) },
             onSaved = { uri ->
                 landingUri = uri
@@ -306,6 +311,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             session.reset()
             gestureState = GestureState.IDLE
             dropStatus = DropStatusKind.NONE
+            dropFailure = null
             lastHeld = null
             cameraError = false
             cameraFailure = null
@@ -430,7 +436,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
             cameraFailure = cameraFailure,
             onStart = { modeActive = true },
             onStop = { modeActive = false },
-            extraStatus = dropStatusText(dropStatus, receiveMode, running, hasPeers = peers.isNotEmpty())
+            extraStatus = dropStatusText(dropStatus, receiveMode, running, hasPeers = peers.isNotEmpty(), failure = dropFailure)
         )
     }
 }
@@ -509,11 +515,17 @@ private fun PhotoThumb(data: Any?, modifier: Modifier = Modifier, description: S
 }
 
 @Composable
-private fun dropStatusText(kind: DropStatusKind, receiveMode: Boolean, running: Boolean, hasPeers: Boolean): String? = when (kind) {
+private fun dropStatusText(
+    kind: DropStatusKind,
+    receiveMode: Boolean,
+    running: Boolean,
+    hasPeers: Boolean,
+    failure: TransferFailure? = null
+): String? = when (kind) {
     DropStatusKind.UPLOADING -> stringResource(R.string.hand_drop_uploading)
     DropStatusKind.WINDOW_OPEN -> stringResource(R.string.hand_drop_window)
     DropStatusKind.CANCELLED -> stringResource(R.string.hand_state_cancelled)
-    DropStatusKind.FAILED -> stringResource(R.string.hand_drop_failed)
+    DropStatusKind.FAILED -> stringResource(failure?.messageRes() ?: R.string.hand_drop_failed)
     DropStatusKind.RECEIVED -> stringResource(R.string.hand_drop_received)
     DropStatusKind.NOTHING_TO_RECEIVE -> stringResource(R.string.hand_drop_nothing)
     DropStatusKind.SAVED -> stringResource(R.string.hand_drop_saved)

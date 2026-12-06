@@ -107,4 +107,9 @@
     <string name="hand_choose_receiver">Rasm qaysi juftlangan telefonga borishini tanlang.</string>
     <string name="hand_landing_photo">Qabul qilingan rasm</string>
     <string name="hand_shelf_title">Ushlash mumkin bo\'lgan rasmlar</string>
+    <string name="transfer_error_storage_full">Rasmni saqlash uchun telefonda joy yetarli emas.</string>
+    <string name="transfer_error_integrity">Rasm buzilgan holda keldi va saqlanmadi.</string>
+    <string name="transfer_error_rate_limited">Hozir uzatishlar juda ko\'p. Biroz kutib, qayta urinib ko\'ring.</string>
+    <string name="transfer_error_server">FastShare serverida muammo yuz berdi. Keyinroq qayta urinib ko\'ring.</string>
+    <string name="transfer_error_not_found">Bu uzatish endi mavjud emas.</string>
 </resources>
