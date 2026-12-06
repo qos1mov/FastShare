@@ -102,3 +102,11 @@ def pair(client: TestClient) -> Any:
         assert r.status_code == 200, r.text
 
     return _pair
+
+
+@pytest.fixture
+def peers(register: Any, pair: Any) -> tuple[DeviceHandle, DeviceHandle, DeviceHandle]:
+    """Paired devices A and B plus an unpaired outsider X."""
+    a, b, x = register("A"), register("B"), register("X")
+    pair(a, b)
+    return a, b, x
