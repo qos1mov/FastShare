@@ -337,3 +337,38 @@ def test_cleanup_tolerates_failed_delete(
     final = asyncio.run(container.transfers.get(tid))
     assert final is not None and final.blob_key is None
     assert _blob_count(container) == 0
+
+
+def test_idempotency_key_with_a_different_payload_is_409(client: TestClient, peers: Any) -> None:
+    a, b, _ = peers
+    h = {**a.headers, "Idempotency-Key": "k-mismatch"}
+    first = client.post(BASE, headers=h, json=_body(b.device_id))
+    assert first.status_code == 201, first.text
+    other_bytes = client.post(BASE, headers=h, json=_body(b.device_id, PNG + b"x"))
+    assert other_bytes.status_code == 409, other_bytes.text
+    other_name = client.post(BASE, headers=h, json=_body(b.device_id, filename="other.png"))
+    assert other_name.status_code == 409, other_name.text
+    other_held = client.post(BASE, headers=h, json=_body(b.device_id, held=True))
+    assert other_held.status_code == 409, other_held.text
+    again = client.post(BASE, headers=h, json=_body(b.device_id))
+    assert again.json()["transfer_id"] == first.json()["transfer_id"]
+
+
+def test_idempotency_race_path_checks_the_payload_too(
+    client: TestClient, peers: Any, container: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a, b, _ = peers
+    h = {**a.headers, "Idempotency-Key": "k-race"}
+    first = client.post(BASE, headers=h, json=_body(b.device_id))
+    assert first.status_code == 201, first.text
+
+    async def not_found(source_device_id: str, key: str) -> None:
+        return None
+
+    # Simulates a concurrent request: the lookup misses, the insert hits the unique key.
+    monkeypatch.setattr(container.transfers, "find_by_idempotency", not_found)
+    same = client.post(BASE, headers=h, json=_body(b.device_id))
+    assert same.status_code == 201, same.text
+    assert same.json()["transfer_id"] == first.json()["transfer_id"]
+    different = client.post(BASE, headers=h, json=_body(b.device_id, PNG + b"y"))
+    assert different.status_code == 409, different.text

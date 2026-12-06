@@ -143,7 +143,7 @@ async def create_transfer(
     if idempotency_key:
         existing = await container.transfers.find_by_idempotency(auth.device_id, idempotency_key)
         if existing is not None:
-            return _view(existing)
+            return _view(_replay(existing, body))
     if body.target_device_id == auth.device_id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "cannot send to yourself")
     if not await container.pairing.is_paired(auth.device_id, body.target_device_id):
@@ -171,7 +171,26 @@ async def create_transfer(
         idempotency_key=idempotency_key,
         held=body.held,
     )
-    return _view(await container.transfers.add(transfer))
+    stored = await container.transfers.add(transfer)
+    if stored.transfer_id != transfer.transfer_id:
+        # A concurrent request with the same key won the insert.
+        stored = _replay(stored, body)
+    return _view(stored)
+
+
+def _replay(existing: Transfer, body: CreateTransferRequest) -> Transfer:
+    """Returns the stored transfer for a replayed Idempotency-Key, or 409 when the payload differs."""
+    same = (
+        existing.target_device_id == body.target_device_id
+        and existing.mime_type == body.mime_type
+        and existing.declared_size == body.size_bytes
+        and existing.declared_sha256 == body.sha256.lower()
+        and existing.held == body.held
+        and existing.display_name == sanitize_display_name(body.filename)
+    )
+    if not same:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Idempotency-Key reused with a different request")
+    return existing
 
 
 @router.get("/{transfer_id}", response_model=TransferView)
