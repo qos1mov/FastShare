@@ -84,6 +84,11 @@ class HandTrackingController(
             stop()
             onError(CameraFailureException(CameraFailure.MODEL, e))
             return
+        } catch (e: LinkageError) {
+            // ExceptionInInitializerError / UnsatisfiedLinkError from the MediaPipe native graph.
+            stop()
+            onError(CameraFailureException(CameraFailure.MODEL, e))
+            return
         }
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
@@ -160,6 +165,8 @@ class HandTrackingController(
     private fun createLandmarker(gen: Int): HandLandmarker = try {
         buildLandmarker(delegate, gen)
     } catch (e: Exception) {
+        if (delegate == Delegate.GPU) buildLandmarker(Delegate.CPU, gen) else throw e
+    } catch (e: LinkageError) {
         if (delegate == Delegate.GPU) buildLandmarker(Delegate.CPU, gen) else throw e
     }
 

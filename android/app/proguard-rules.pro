@@ -37,3 +37,7 @@
 # litertlm-android is excluded in build.gradle.kts: it is used only by ImageEmbedder and
 # InteractiveSegmenter, never by HandLandmarker, so its references are expected to be absent.
 -dontwarn com.google.ai.edge.litertlm.**
+
+# MediaPipe Graph logs through Flogger, whose StackBasedCallerFinder looks up
+# com.google.common.flogger.FluentLogger by name; renaming it crashes Hand Mode at start.
+-keep class com.google.common.flogger.** { *; }
