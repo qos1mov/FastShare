@@ -166,6 +166,7 @@ def test_api_lifecycle_on_postgres(tmp_path: Path) -> None:
         blob_local_dir=str(tmp_path / "blobs"),
         register_rate_per_ip_per_minute=1000,
         register_rate_global_per_minute=1000,
+        transfer_rate_per_device_per_minute=1000,
     )
     app = create_app(settings, build_container(settings))
     with TestClient(app) as c:

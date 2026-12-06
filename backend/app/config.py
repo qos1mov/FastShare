@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     # Rate limits on registration (token bucket).
     register_rate_per_ip_per_minute: int = Field(default=10, gt=0)
     register_rate_global_per_minute: int = Field(default=600, gt=0)
+    # Per-device limit on every /api/v1/transfers route (token bucket).
+    transfer_rate_per_device_per_minute: int = Field(default=120, gt=0)
 
     # Transfers.
     max_upload_bytes: int = Field(default=50 * 1024 * 1024, gt=0)

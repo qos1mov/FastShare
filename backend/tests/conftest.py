@@ -65,6 +65,7 @@ def settings(tmp_path: Path) -> Settings:
         max_upload_bytes=4096,
         register_rate_per_ip_per_minute=1000,
         register_rate_global_per_minute=1000,
+        transfer_rate_per_device_per_minute=1000,
         ws_auth_timeout_seconds=0.5,
         ws_max_message_bytes=1024,
     )

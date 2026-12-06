@@ -61,10 +61,16 @@ async def _issue_token(container: ContainerDep, device_id: str) -> TokenResponse
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register(body: RegisterRequest, request: Request, container: ContainerDep) -> TokenResponse:
     client_ip = request.client.host if request.client else "unknown"
-    if not await container.register_global_limiter.allow("global") or not await container.register_ip_limiter.allow(
+    # The IP bucket is only charged when the global bucket allowed the call.
+    wait = await container.register_global_limiter.acquire("global") or await container.register_ip_limiter.acquire(
         client_ip
-    ):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "registration rate limit exceeded")
+    )
+    if wait:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "registration rate limit exceeded",
+            headers={"Retry-After": str(wait)},
+        )
     device = Device(
         device_id=str(uuid.uuid4()),
         name=body.name.strip(),

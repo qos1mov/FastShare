@@ -10,7 +10,7 @@ from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -23,7 +23,19 @@ from app.storage.base import DownloadGrant, NotFound, Transfer
 
 log = logging.getLogger("fastshare.transfers")
 
-router = APIRouter(prefix="/api/v1/transfers", tags=["transfers"])
+
+async def _per_device_limit(auth: AuthDep, container: ContainerDep) -> None:
+    """Per-device token bucket on every transfer route; a 429 carries Retry-After in seconds."""
+    wait = await container.transfer_device_limiter.acquire(auth.device_id)
+    if wait:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "transfer rate limit exceeded",
+            headers={"Retry-After": str(wait)},
+        )
+
+
+router = APIRouter(prefix="/api/v1/transfers", tags=["transfers"], dependencies=[Depends(_per_device_limit)])
 
 
 class CreateTransferRequest(BaseModel):

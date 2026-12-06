@@ -7,6 +7,7 @@ backend runs with more than one worker.
 from __future__ import annotations
 
 import asyncio
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -29,6 +30,10 @@ class TokenBucketLimiter:
         self._lock = asyncio.Lock()
 
     async def allow(self, key: str) -> bool:
+        return await self.acquire(key) == 0
+
+    async def acquire(self, key: str) -> int:
+        """Takes one token. Returns 0 when allowed, else whole seconds until one is available (>= 1)."""
         async with self._lock:
             now = self._clock()
             bucket = self._buckets.get(key)
@@ -41,9 +46,9 @@ class TokenBucketLimiter:
             bucket.tokens = min(self._capacity, bucket.tokens + elapsed * self._rate)
             bucket.updated = now
             if bucket.tokens < 1.0:
-                return False
+                return max(1, math.ceil((1.0 - bucket.tokens) / self._rate))
             bucket.tokens -= 1.0
-            return True
+            return 0
 
     def _evict(self, now: float) -> None:
         full_after = self._capacity / self._rate
