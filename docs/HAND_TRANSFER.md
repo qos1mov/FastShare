@@ -34,9 +34,9 @@ Coverage matrix for Stage B of the final production mission. Status: COVERED (ex
 | Duplicate events | GestureStateMachine duplicate timestamps; ReceiverReleaseDetector | GestureStateMachineTest.kt | COVERED |
 | Replay | backend release one-shot, single-use grant | test_correlation.py, test_download_retry.py | COVERED (step 5 extends) |
 | Clock skew | server clock decides the window; client timestamps are local only | none | GAP (step 5: document and test) |
-| Large photos | TransferIo 64 KB streaming, maxUploadBytes 50 MB | TransferIoTest.kt | GAP (step 4: 50 MB constant-memory test) |
-| HEIC/JPEG/PNG/WebP | mimeType passed through, no re-encode | none | GAP (step 4: per-MIME test) |
-| EXIF | bytes copied unchanged (EXIF kept) | none | GAP (step 4: document decision) |
+| Large photos | TransferIo 64 KB streaming, maxUploadBytes 50 MB | TransferIoTest.kt, TransferIoLargeStreamTest.kt (50 MB generated stream; every read and write <= 64 KB; size and SHA-256 exact; a 128 KB buffer mutant fails) | COVERED |
+| HEIC/JPEG/PNG/WebP | mimeType passed through, no re-encode; backend app/media.py detect_image_mime + HEIF-family rule | backend/tests/test_media_formats.py (byte-for-byte round trip per format, mime units) | COVERED (gallery pick per MIME on a device NOT VERIFIED) |
+| EXIF | Decision: bytes are copied unchanged, so EXIF (camera, time and GPS location when recorded) is kept; see docs/PRIVACY.md | backend/tests/test_media_formats.py test_jpeg_exif_segment_is_kept | COVERED (decision documented) |
 | Storage full | copyVerifying IOException -> discard | none | GAP (step 4: typed error) |
 | MediaStore API 26-35 | transfer/PendingMedia.kt: IS_PENDING on 29+ | TransferRepositoryReceiveTest.kt (fake writer) | GAP (step 4: 26-28 entry visible while writing) |
 | Rate limits on drop routes | backend/app/api/v1/transfers.py: per-device token bucket on every transfer route, 429 + Retry-After; client RetryPolicy honours it | backend/tests/test_rate_limits.py, backend/tests/test_api_doc_contract.py | FIXED (in-process buckets; a shared Redis limiter for several workers is Stage C) |

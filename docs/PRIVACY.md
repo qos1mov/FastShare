@@ -17,6 +17,14 @@ The camera runs only while Hand Mode is open. Frames are processed on the phone 
 
 The server does not analyse photo content and keeps no permanent copy of photos.
 
+## Photo metadata (EXIF)
+
+FastShare sends a photo byte for byte. It does not re-encode the image and does not remove metadata. EXIF data stays in the file: the camera model, the time the photo was taken and, when the camera recorded it, the GPS location. The receiver gets this metadata with the photo.
+
+The server keeps the file, metadata included, only until the transfer completes or expires (`transfer_ttl_seconds`, default 15 min) and cleanup runs. The server does not read or log EXIF.
+
+To share a photo without its location, turn off location tagging in the camera app, or remove the location from the photo before sending it.
+
 ## Update check
 
 At startup the app calls `GET /api/v1/app/version`. The request carries no token and no device ID. The response tells the app whether a newer or mandatory version exists. If the network fails, the app keeps working (it fails open). An offered APK is installed only after the user confirms, its SHA-256 matches, and its signing certificate equals the installed app's.
