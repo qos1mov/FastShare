@@ -172,7 +172,7 @@ class NetworkAndSessionTest {
     @Test
     fun webSocketUrlFollowsScheme() {
         assertEquals("wss://api.example.com/api/v1/ws", NetworkModule.webSocketUrl("https://api.example.com/"))
-        assertEquals("ws://10.0.2.2:8000/api/v1/ws", NetworkModule.webSocketUrl("http://10.0.2.2:8000/"))
+        assertEquals("ws://192.0.2.10:8000/api/v1/ws", NetworkModule.webSocketUrl("http://192.0.2.10:8000/"))
         try {
             NetworkModule.webSocketUrl("ftp://x/")
             fail("expected rejection")

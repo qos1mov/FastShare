@@ -156,3 +156,28 @@ def test_every_offending_path_is_listed(tmp_path: Path, capsys: pytest.CaptureFi
     assert "b/c.txt:2: secret: AWS access key id" in out
     assert "clean.txt" not in out
     assert "2 problem(s) in 2 file(s)" in out
+
+
+HOST = "10.0." + "2.2"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "android/app/src/main/A.kt",
+        "android/app/build.gradle.kts",
+        "android/app/src/debug/res/xml/n.xml",
+        "backend/app/x.py",
+    ],
+)
+def test_emulator_host_in_code_triggers(tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str) -> None:
+    root = _repo(tmp_path, {**CLEAN, name: f'val u = "http://{HOST}:8000/"\n'.encode()})
+    code, out = _run(root, capsys)
+    assert code == 1
+    assert f"{name}:1: host" in out
+
+
+def test_emulator_host_in_docs_passes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root = _repo(tmp_path, {**CLEAN, "docs/HISTORY.md": f"The old default was {HOST}.\n".encode()})
+    code, out = _run(root, capsys)
+    assert code == 0, out

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Repository validation for FastShare CI.
 
-Scans the files tracked by git and fails when it finds committed secrets, emoji or
-oversized files. Standard library only; runs on Python 3.12 and later.
+Scans the files tracked by git and fails when it finds committed secrets, emoji,
+the emulator host address in code, or oversized files. Standard library only; runs on Python 3.12 and later.
 
 Usage: python scripts/ci/repo_validate.py [--root PATH]
 """
@@ -47,6 +47,11 @@ class Finding:
         return f"{where}: {self.rule}: {self.detail}"
 
 
+# Built by concatenation so this file passes its own scan.
+EMULATOR_HOST = "10.0." + "2.2"
+CODE_SUFFIXES = (".kt", ".kts", ".java", ".xml", ".py", ".gradle", ".toml", ".yml", ".yaml", ".sh", ".json")
+
+
 def _git() -> str:
     git = shutil.which("git")
     if git is None:
@@ -77,6 +82,8 @@ def scan_text(path: str, text: str) -> list[Finding]:
             findings.append(Finding(path, lineno, "secret", "password value in properties file"))
         if lower.endswith(".kts") and KTS_PASSWORD.search(line):
             findings.append(Finding(path, lineno, "secret", "password string literal in Gradle script"))
+        if lower.endswith(CODE_SUFFIXES) and EMULATOR_HOST in line:
+            findings.append(Finding(path, lineno, "host", "emulator host address literal in code"))
         points = sorted({f"U+{ord(m.group()):04X}" for m in EMOJI.finditer(line)})
         if points:
             findings.append(Finding(path, lineno, "emoji", ", ".join(points)))

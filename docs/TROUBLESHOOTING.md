@@ -6,7 +6,7 @@
 
 ## Debug app cannot reach the backend
 
-Debug builds use `http://10.0.2.2:8000/`, which the Android emulator maps to the host's loopback. A physical phone cannot reach it; pass `-PfastshareLocalUrl=http://<lan-ip>:8000/` instead. Release builds require https.
+Debug builds use `http://127.0.0.1:8000/`. Run `adb reverse tcp:8000 tcp:8000` so the emulator or a USB phone reaches the backend on the host, or pass `-PfastshareLocalUrl=http://<lan-ip>:8000/` (then add that host to the debug network security config). Release builds require https.
 
 ## Release build fails on the production URL
 

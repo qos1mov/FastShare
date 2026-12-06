@@ -10,7 +10,7 @@ plugins {
 
 // Base URLs per build type. Nothing is hardcoded in source; BuildConfig.API_BASE_URL is the only entry point.
 val debugBaseUrl: String = providers.gradleProperty("fastshareLocalUrl")
-    .orElse("http://10.0.2.2:8000/")
+    .orElse("http://127.0.0.1:8000/")
     .get()
 val releaseBaseUrl: String = providers.gradleProperty("fastshareProdUrl")
     .orElse(providers.environmentVariable("FASTSHARE_PROD_URL"))

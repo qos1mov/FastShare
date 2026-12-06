@@ -44,10 +44,7 @@ Grep: `git grep -nE 'TODO|FIXME|readBytes|@Ignore|pytest\.skip|print\(|10\.0\.2\
 |-----|---------|
 | TODO, FIXME, @Ignore, pytest.skip, print( | No hits in code |
 | readBytes | No hit in code. `docs/ENGINEERING_PLAN.md:13` states the rule (no readBytes on transfer paths); `docs/PROJECT_AUDIT.md` T1 records the old defect replaced by streaming |
-| 10.0.2.2 in `android/app/build.gradle.kts` | Allowed: only the default of `debugBaseUrl` (property `fastshareLocalUrl`) |
-| 10.0.2.2 in `src/debug/res/xml/network_security_config.xml` | Allowed: debug source set only; the main config is https only with system trust anchors |
-| 10.0.2.2 in `NetworkAndSessionTest` | Test assertion for the ws URL mapping |
-| 10.0.2.2 in docs (API, BUILD, TROUBLESHOOTING, PROJECT_AUDIT) | Documentation of the debug URL |
+| Emulator host address literal | Removed from tracked code: debug default is `http://127.0.0.1:8000/` with `adb reverse`; repo_validate rule `host` fails on it in code files |
 | INTERNET | Required by OkHttp and Retrofit |
 | CAMERA, READ_MEDIA_IMAGES, READ_MEDIA_VISUAL_USER_SELECTED, READ_EXTERNAL_STORAGE | Used by Hand Mode and the gallery |
 | REQUEST_INSTALL_PACKAGES | Used by `UpdateInstaller` and `InstallStatusReceiver` (PackageInstaller session the user confirms) |

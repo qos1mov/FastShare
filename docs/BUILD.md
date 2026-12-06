@@ -40,7 +40,7 @@ Gradle properties:
 |----------|---------|---------|
 | `fastshareVersionCode` | `1` | positive integer |
 | `fastshareVersionName` | `0.1.0` | must match `X.Y.Z` |
-| `fastshareLocalUrl` | `http://10.0.2.2:8000/` | debug base URL (emulator host loopback) |
+| `fastshareLocalUrl` | `http://127.0.0.1:8000/` | debug base URL (device loopback; run `adb reverse tcp:8000 tcp:8000`) |
 | `fastshareProdUrl` | env `FASTSHARE_PROD_URL`, else `https://fastshare.invalid/` | release base URL, https only |
 | `fastshareRequireProdUrl` | unset | when `true`, the build fails if the release URL is the `.invalid` placeholder |
 
