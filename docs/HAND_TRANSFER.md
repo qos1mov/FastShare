@@ -39,7 +39,7 @@ Coverage matrix for Stage B of the final production mission. Status: COVERED (ex
 | EXIF | bytes copied unchanged (EXIF kept) | none | GAP (step 4: document decision) |
 | Storage full | copyVerifying IOException -> discard | none | GAP (step 4: typed error) |
 | MediaStore API 26-35 | transfer/PendingMedia.kt: IS_PENDING on 29+ | TransferRepositoryReceiveTest.kt (fake writer) | GAP (step 4: 26-28 entry visible while writing) |
-| Rate limits on drop routes | backend/app/ratelimit.py used only by /devices/register | backend/tests/test_devices.py | GAP (step 5) |
+| Rate limits on drop routes | backend/app/api/v1/transfers.py: per-device token bucket on every transfer route, 429 + Retry-After; client RetryPolicy honours it | backend/tests/test_rate_limits.py, backend/tests/test_api_doc_contract.py | FIXED (in-process buckets; a shared Redis limiter for several workers is Stage C) |
 | Non-gesture fallback | HandTransferScreen.kt: HandModeUnavailable; Send screen | ui/ScreensUiTest.kt | GAP (step 4: test for every HandModeSupport) |
 
 Comment drift (resolved): HandDropSession said lost tracking opens the window, but GestureStateMachine turns a lost hand that carries a photo into CANCELLED (HOLDING -> TRACKING_LOST is not a legal transition). CANCELLED is the intended behaviour: the session withdraws the held transfer, and the KDoc now says so.
