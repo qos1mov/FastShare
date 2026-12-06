@@ -27,10 +27,10 @@ Coverage matrix for Stage B of the final production mission. Status: COVERED (ex
 | Receiver offline | drop/ReceiverChoice.kt (offline peer still selectable; window on server) | ReceiverChoiceTest.kt | COVERED |
 | Receiver declines | backend transfers.py: reject | backend/tests/test_transfers.py | GAP (step 5: explicit status tests) |
 | Receiver timeout | backend held window (hand_left_at + window) | backend/tests/test_correlation.py | COVERED |
-| Network switch / airplane mode / server 5xx | transfer/TransferRepository.kt: send, downloadVerified | none | GAP (step 4: typed errors, retry) |
-| Partial download | TransferIo.copyVerifying size check; PendingMedia discard | TransferIoTest.kt, TransferRepositoryReceiveTest.kt | COVERED (step 4 adds partial-body test) |
-| Retry with backoff | backend accept/download in DOWNLOADING | backend/tests/test_download_retry.py | GAP (step 4: client side has no retry) |
-| Idempotency | TransferRepository.send: Idempotency-Key is a new UUID per call | none | GAP (step 4: a retry creates a new transfer) |
+| Network switch / airplane mode / server 5xx | transfer/RetryPolicy.kt (I/O, 5xx, 429 retried; 4xx and checksum errors not); TransferRepository.kt | transfer/RetryPolicyTest.kt, TransferRepositoryReceiveTest.kt | FIXED (retry with backoff; typed UI errors still GAP; a real Wi-Fi to mobile switch NOT VERIFIED) |
+| Partial download | TransferIo.copyVerifying size check; PendingMedia discard; RetryPolicy downloads again into a fresh entry | TransferIoTest.kt, TransferRepositoryReceiveTest.kt (bodyCutMidwayIsDownloadedAgainIntoAFreshEntry) | FIXED |
+| Retry with backoff | backend accept/download in DOWNLOADING; client transfer/RetryPolicy.kt (3 attempts, 500 ms doubling, max 8 s, Retry-After on 429) | backend/tests/test_download_retry.py, RetryPolicyTest.kt | FIXED (backend 429 + Retry-After on drop routes is step 5) |
+| Idempotency | TransferRepository.send: one Idempotency-Key for every create attempt; a failed PUT is not replayed (server marks it FAILED) and the transfer is cancelled | TransferRepositoryReceiveTest.kt (createIsRetriedWithTheSameIdempotencyKeyAfterA503, failedUploadIsNotReplayedAndTheTransferIsWithdrawn) | FIXED (backend reuse of a key with a different payload is step 5) |
 | Duplicate events | GestureStateMachine duplicate timestamps; ReceiverReleaseDetector | GestureStateMachineTest.kt | COVERED |
 | Replay | backend release one-shot, single-use grant | test_correlation.py, test_download_retry.py | COVERED (step 5 extends) |
 | Clock skew | server clock decides the window; client timestamps are local only | none | GAP (step 5: document and test) |
