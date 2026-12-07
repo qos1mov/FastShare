@@ -181,9 +181,11 @@ jobs:
       - name: alembic upgrade head
         working-directory: backend
         run: python -m alembic upgrade head
-      - name: pytest -m integration
+      - name: pytest (unit + integration, coverage)
         working-directory: backend
-        run: python -m pytest -q -m integration 2>&1 | tee "$RUNNER_TEMP/integration.txt"
+        run: python -m pytest -q -m '' --cov=app --cov-branch --cov-report=json:coverage.json 2>&1 | tee "$RUNNER_TEMP/integration.txt"
+      - name: Coverage gate (line >= 90%, branch >= 85%)
+        run: python scripts/ci/coverage_gate.py backend/coverage.json 90 85 | tee -a "$RUNNER_TEMP/integration.txt"
       - name: Summary
         if: always()
         run: |
@@ -191,6 +193,30 @@ jobs:
             echo "### backend-integration"
             echo "Result: ${{ job.status }}"
             tail -n 1 "$RUNNER_TEMP/integration.txt" 2>/dev/null || echo "No output"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  backend-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+      - name: pip-audit (known vulnerabilities)
+        run: python -m pip_audit -r backend/requirements.txt --progress-spinner off 2>&1 | tee "$RUNNER_TEMP/security.txt"
+      - name: bandit (static security scan)
+        run: python -m bandit -q -r backend/app 2>&1 | tee -a "$RUNNER_TEMP/security.txt"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### backend-security"
+            echo "Result: ${{ job.status }}"
+            tail -n 3 "$RUNNER_TEMP/security.txt" 2>/dev/null || echo "No output"
           } >> "$GITHUB_STEP_SUMMARY"
 
   android-ktlint:
@@ -405,6 +431,7 @@ jobs:
       - backend-typecheck
       - backend-unit
       - backend-integration
+      - backend-security
       - android-ktlint
       - android-lint
       - android-unit
