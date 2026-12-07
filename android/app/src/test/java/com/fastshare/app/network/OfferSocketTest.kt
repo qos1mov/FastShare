@@ -95,6 +95,27 @@ class OfferSocketTest {
     }
 
     @Test
+    fun stopAfterADropMeansNoReconnect() {
+        val dropped = CountDownLatch(1)
+        server.enqueue(
+            upgrade(onOpen = {
+                it.close(4408, "idle")
+                dropped.countDown()
+            })
+        )
+        server.enqueue(upgrade(onOpen = {}))
+        val socket = OfferSocket(client, url(), { "tok" }, scope, {}, backoff = ReconnectBackoff(baseMs = 300, maxMs = 300))
+        socket.start()
+        assertTrue("first connection", dropped.await(5, TimeUnit.SECONDS))
+        // Let the close reach the client so a reconnect is scheduled, then stop like ON_STOP does.
+        Thread.sleep(100)
+        socket.stop()
+        assertEquals(false, socket.isRunning)
+        Thread.sleep(1_000)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
     fun backoffDoublesAndIsCapped() {
         val b = ReconnectBackoff(baseMs = 1_000, maxMs = 30_000)
         assertEquals(1_000, b.delayMs(1))
