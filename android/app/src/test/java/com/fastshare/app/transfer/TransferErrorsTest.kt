@@ -16,6 +16,8 @@ class TransferErrorsTest {
     fun everyKindIsReachable() {
         val table = listOf(
             FileTooLargeException(10) to TransferFailure.TOO_LARGE,
+            UnsupportedImageFormatException("image/gif") to TransferFailure.UNSUPPORTED_FORMAT,
+            http(415) to TransferFailure.UNSUPPORTED_FORMAT,
             ChecksumMismatchException("a", "b") to TransferFailure.INTEGRITY,
             SizeMismatchException(1, 2) to TransferFailure.INTEGRITY,
             SessionUnavailableException(http(401)) to TransferFailure.SESSION,

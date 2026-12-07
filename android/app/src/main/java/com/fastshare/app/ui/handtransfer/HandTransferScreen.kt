@@ -110,6 +110,7 @@ import com.fastshare.app.ui.components.PrimaryButton
 import com.fastshare.app.ui.components.ScreenHeader
 import com.fastshare.app.ui.components.ScreenMargin
 import com.fastshare.app.ui.components.SecondaryButton
+import com.fastshare.app.ui.gallery.withPickedFirst
 import com.fastshare.app.ui.messageRes
 import com.fastshare.app.ui.settings.labelRes
 import com.fastshare.app.ui.theme.Timeless
@@ -230,7 +231,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
 
     LaunchedEffect(Unit) {
         try {
-            shelf = container.gallery.loadPage(0, SHELF_COUNT)
+            shelf = withPickedFirst(container.pickedPhoto.value, container.gallery.loadPage(0, SHELF_COUNT), SHELF_COUNT)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

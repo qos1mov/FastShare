@@ -32,7 +32,9 @@
     <string name="gallery_partial_access">Siz faqat ayrim rasmlarga ruxsat bergansiz.</string>
     <string name="gallery_empty">Bu telefonda rasm yo\'q</string>
     <string name="gallery_error">Rasmlarni yuklab bo\'lmadi</string>
-    <string name="gallery_long_press_hint">Yuborish uchun rasmni bosib turing</string>
+    <string name="gallery_tap_hint">Rasmni tanlang, keyin qoʻl bilan yuboring</string>
+    <string name="gallery_select_photo">Rasmni tanlash</string>
+    <string name="gallery_send_selected">Qoʻl bilan yuborish</string>
     <string name="gallery_choose_receiver">Kimga yuborish</string>
     <string name="gallery_no_receiver">Avval Qurilmalar bo\'limida telefonni juftlang</string>
     <string name="gallery_send_without_gesture">Imo-ishorasiz yuborish (zaxira usul)</string>
@@ -113,4 +115,7 @@
     <string name="transfer_error_rate_limited">Hozir uzatishlar juda ko\'p. Biroz kutib, qayta urinib ko\'ring.</string>
     <string name="transfer_error_server">FastShare serverida muammo yuz berdi. Keyinroq qayta urinib ko\'ring.</string>
     <string name="transfer_error_not_found">Bu uzatish endi mavjud emas.</string>
+    <string name="action_ok">OK</string>
+    <string name="gallery_hand_ready">Rasm tayyor. Qoʻlingizni yopib rasmni koʻtaring.</string>
+    <string name="transfer_error_unsupported_format">Bu rasm formati qoʻllab-quvvatlanmaydi. JPEG, PNG, WebP yoki HEIC ishlating.</string>
 </resources>

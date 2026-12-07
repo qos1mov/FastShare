@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,12 +42,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -55,10 +58,12 @@ import coil.request.ImageRequest
 import com.fastshare.app.R
 import com.fastshare.app.appContainer
 import com.fastshare.app.device.SessionUnavailableException
+import com.fastshare.app.drop.DropStatusKind
 import com.fastshare.app.gallery.GalleryImage
 import com.fastshare.app.gallery.GalleryRepository
 import com.fastshare.app.network.PeerDevice
 import com.fastshare.app.transfer.FileTooLargeException
+import com.fastshare.app.transfer.IncomingEvent
 import com.fastshare.app.transfer.SendResult
 import com.fastshare.app.transfer.TransferErrors
 import com.fastshare.app.ui.components.ContentMaxWidth
@@ -106,9 +111,16 @@ fun GalleryScreen() {
     var endReached by remember { mutableStateOf(false) }
     var loadFailed by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<GalleryImage?>(null) }
+    val pickedStore = LocalContext.current.appContainer.pickedPhoto
+    val pickedImage by pickedStore.collectAsState()
+    val pickedId = pickedImage?.id?.toString()
     var receivers by remember { mutableStateOf<List<PeerDevice>?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
+    var shownReceipt by remember { mutableStateOf(0) }
+    val hand = rememberHandShare(picked = pickedImage, enabled = access != PhotoAccess.DENIED)
+    val incomingEvent by container.incoming.events.collectAsState()
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         access = photoAccess(context)
@@ -217,7 +229,73 @@ fun GalleryScreen() {
         )
     }
 
+    val receipt = hand.receivedUri
+    if (receipt != null && hand.receivedToken != shownReceipt) {
+        AlertDialog(
+            onDismissRequest = { shownReceipt = hand.receivedToken },
+            title = { Text(stringResource(R.string.hand_drop_received)) },
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            tonalElevation = 0.dp,
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context).data(receipt).size(RECEIPT_PX).build(),
+                        contentDescription = stringResource(R.string.hand_landing_photo),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().height(RECEIPT_HEIGHT)
+                    )
+                    Text(stringResource(R.string.hand_drop_saved), style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = {
+                PrimaryButton(text = stringResource(R.string.action_ok), onClick = { shownReceipt = hand.receivedToken })
+            }
+        )
+    }
+
+    LaunchedEffect(incomingEvent) {
+        if (incomingEvent is IncomingEvent.Saved && access != PhotoAccess.DENIED) loadMore(reset = true)
+    }
+
+    when (val event = incomingEvent) {
+        is IncomingEvent.Saved -> AlertDialog(
+            onDismissRequest = { container.incoming.dismiss() },
+            title = { Text(stringResource(R.string.hand_drop_received)) },
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            tonalElevation = 0.dp,
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context).data(event.uri).size(RECEIPT_PX).build(),
+                        contentDescription = stringResource(R.string.hand_landing_photo),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().height(RECEIPT_HEIGHT)
+                    )
+                    Text(stringResource(R.string.hand_drop_saved), style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = {
+                PrimaryButton(text = stringResource(R.string.action_ok), onClick = { container.incoming.dismiss() })
+            }
+        )
+        is IncomingEvent.Failed -> AlertDialog(
+            onDismissRequest = { container.incoming.dismiss() },
+            title = { Text(stringResource(R.string.hand_drop_failed)) },
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            tonalElevation = 0.dp,
+            text = { Text(stringResource(TransferErrors.classify(event.error).messageRes())) },
+            confirmButton = {
+                PrimaryButton(text = stringResource(R.string.action_ok), onClick = { container.incoming.dismiss() })
+            }
+        )
+        else -> Unit
+    }
+
     val sendLabel = stringResource(R.string.gallery_send_without_gesture)
+    val selectLabel = stringResource(R.string.gallery_select_photo)
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.gallery))
@@ -245,7 +323,7 @@ fun GalleryScreen() {
                     )
                 }
                 Text(
-                    status ?: stringResource(R.string.gallery_long_press_hint),
+                    status ?: handHint(hand) ?: stringResource(R.string.gallery_tap_hint),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
@@ -255,29 +333,52 @@ fun GalleryScreen() {
                 if (sending) {
                     LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Timeless.Info)
                 }
-                LazyVerticalGrid(
-                    state = gridState,
-                    columns = GridCells.Adaptive(minSize = 112.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(images, key = { it.id }) { image ->
-                        AsyncImage(
-                            model = ImageRequest.Builder(context).data(image.uri).size(THUMBNAIL_PX).build(),
-                            contentDescription = stringResource(R.string.photo_content_description, image.displayName),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .combinedClickable(
-                                    onClick = {},
-                                    onLongClickLabel = sendLabel,
-                                    onLongClick = { if (!sending) chooseReceiver(image) }
-                                )
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Adaptive(minSize = 112.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(images, key = { it.id }) { image ->
+                            val isPicked = pickedId == image.id.toString()
+                            AsyncImage(
+                                model = ImageRequest.Builder(context).data(image.uri).size(THUMBNAIL_PX).build(),
+                                contentDescription = stringResource(R.string.photo_content_description, image.displayName),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .then(if (isPicked) Modifier.border(3.dp, MaterialTheme.colorScheme.primary) else Modifier)
+                                    .alpha(if (isPicked) 0.75f else 1f)
+                                    .semantics { this.selected = isPicked }
+                                    .combinedClickable(
+                                        onClickLabel = selectLabel,
+                                        onClick = { pickedStore.value = toggleSingle(pickedImage, image) },
+                                        onLongClickLabel = sendLabel,
+                                        onLongClick = { if (!sending) chooseReceiver(image) }
+                                    )
+                            )
+                        }
+                    }
+                    HandFlightOverlay(hand, pickedImage, Modifier.fillMaxSize())
+                }
+                val picked = pickedImage
+                if (picked != null) {
+                    if (!hand.hasCamera) {
+                        PrimaryButton(
+                            text = stringResource(R.string.hand_grant_camera),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin, vertical = 8.dp),
+                            onClick = { cameraLauncher.launch(Manifest.permission.CAMERA) }
                         )
                     }
+                    SecondaryButton(
+                        text = sendLabel,
+                        modifier = Modifier.fillMaxWidth().padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp),
+                        onClick = { if (!sending) chooseReceiver(picked) }
+                    )
                 }
             }
         }
@@ -323,6 +424,31 @@ private fun CenteredMessage(title: String, body: String?, action: String?, onAct
             Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             body?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             action?.let { PrimaryButton(text = it, modifier = Modifier.fillMaxWidth(), onClick = onAction) }
+        }
+    }
+}
+
+private const val RECEIPT_PX = 1024
+private val RECEIPT_HEIGHT = 220.dp
+
+/** One line of hand-sharing status, or null when the gallery should show its own hint. */
+@Composable
+private fun handHint(hand: HandShareState): String? {
+    if (hand.cameraFailure != null) return stringResource(R.string.hand_camera_error)
+    return when (hand.dropStatus) {
+        DropStatusKind.UPLOADING -> stringResource(R.string.hand_drop_uploading)
+        DropStatusKind.WINDOW_OPEN -> stringResource(R.string.hand_drop_window)
+        DropStatusKind.CANCELLED -> stringResource(R.string.hand_state_cancelled)
+        DropStatusKind.FAILED -> stringResource(hand.dropFailure?.messageRes() ?: R.string.hand_drop_failed)
+        DropStatusKind.RECEIVED -> stringResource(R.string.hand_drop_received)
+        DropStatusKind.NOTHING_TO_RECEIVE -> stringResource(R.string.hand_drop_nothing)
+        DropStatusKind.SAVED -> stringResource(R.string.hand_drop_saved)
+        DropStatusKind.NO_RECEIVER -> stringResource(R.string.hand_no_receiver)
+        DropStatusKind.NONE -> when {
+            !hand.running -> null
+            hand.carrying -> stringResource(R.string.hand_state_holding)
+            hand.isSender -> stringResource(R.string.gallery_hand_ready)
+            else -> stringResource(R.string.hand_receive_hint)
         }
     }
 }

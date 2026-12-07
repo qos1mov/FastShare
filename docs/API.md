@@ -1,6 +1,6 @@
 # FastShare API (v1)
 
-This file lists every route exposed by `backend/app`. It was checked against the live `/openapi.json` (20 operations) on 2026-12-05. The WebSocket route is not part of OpenAPI and is documented from `backend/app/api/v1/ws.py`.
+This file lists every route exposed by `backend/app`. It was checked against the live `/openapi.json` (21 operations) on 2026-12-05. The WebSocket route is not part of OpenAPI and is documented from `backend/app/api/v1/ws.py`.
 
 Base URL: `https://<host>/` (release builds take it from `FASTSHARE_PROD_URL`; debug builds use `fastshareLocalUrl`, default `http://127.0.0.1:8000/`, reached from an emulator or USB phone with `adb reverse tcp:8000 tcp:8000`).
 
@@ -46,6 +46,7 @@ The server stores only the SHA-256 of the token. Validation errors return `422` 
 | Method | Path | Auth | Request | Response |
 |--------|------|------|---------|----------|
 | POST | `/api/v1/transfers` | auth | `CreateTransferRequest`: `target_device_id`, `filename`, `mime_type`, `size_bytes`, `sha256`, `held`; optional header `Idempotency-Key` | 201 `TransferView`; the same key with the same body returns the stored transfer, with a different body 409 |
+| GET | `/api/v1/transfers/incoming` | auth | none (receiver) | `IncomingList`: `items` (offered, unexpired `TransferView`s for this receiver, oldest first) |
 | GET | `/api/v1/transfers/{transfer_id}` | auth | none | `TransferView` |
 | PUT | `/api/v1/transfers/{transfer_id}/content` | auth | raw body (source only) | `TransferView` |
 | POST | `/api/v1/transfers/{transfer_id}/accept` | auth | none (receiver) | `GrantResponse`: `transfer_id`, `grant`, `expires_at` |
@@ -86,3 +87,5 @@ Authentication runs first, so a call without a valid token gets `401` and is not
 - Frames larger than `ws_max_message_bytes` (default 16 KiB) close with 1009.
 - A newer session for the same device closes the older one with 4409.
 - Transfer offers take the source from the authenticated session; forged offers and offers from the receiver are refused.
+- When an upload finishes and the transfer becomes `offered`, the server pushes a `transfer_offer` frame to the connected receiver. A receiver that was offline gets the same offers from `GET /api/v1/transfers/incoming` after it reconnects.
+- When the source reports `hand-left` for a held transfer, the server pushes `transfer_incoming` (`transfer_id`, `source_device_id`, `window_seconds`) to the connected receiver, which then acts as the receiving side until the window ends.

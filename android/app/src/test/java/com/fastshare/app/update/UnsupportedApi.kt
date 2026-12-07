@@ -6,6 +6,7 @@ import com.fastshare.app.network.CreateTransferRequest
 import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.GrantResponse
 import com.fastshare.app.network.HeartbeatResponse
+import com.fastshare.app.network.IncomingList
 import com.fastshare.app.network.PairingClaimRequest
 import com.fastshare.app.network.PairingClaimResponse
 import com.fastshare.app.network.PairingCodeResponse
@@ -57,6 +58,8 @@ object UnsupportedApi : FastShareApi {
     override suspend fun downloadContent(transferId: String, grant: String): ResponseBody = fail("downloadContent")
 
     override suspend fun complete(transferId: String, body: CompleteRequest): TransferView = fail("complete")
+
+    override suspend fun incoming(): IncomingList = fail("incoming")
 
     override suspend fun appVersion(): AppVersionInfo = fail("appVersion")
 }

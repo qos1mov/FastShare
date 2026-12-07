@@ -60,6 +60,8 @@ class HandDropSession(
         if (before.carriesPhoto && next == GestureState.CANCELLED) coordinator.userCancel()
         // The released transfer stays claimable on the server; the next grab starts a new one (audit B-8).
         if (before.carriesPhoto && next == GestureState.RELEASED) coordinator.reset()
+        // The window is open on the server; the next grab starts a new transfer.
+        if (before.carriesPhoto && next == GestureState.TRACKING_LOST) coordinator.reset()
     }
 
     /** Receiver: feed every observation; the release call fires once per closed-then-open gesture. */

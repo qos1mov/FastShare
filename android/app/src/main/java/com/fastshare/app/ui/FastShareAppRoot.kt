@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,13 +36,11 @@ import androidx.navigation.compose.rememberNavController
 import com.fastshare.app.R
 import com.fastshare.app.ui.devices.DevicesScreen
 import com.fastshare.app.ui.gallery.GalleryScreen
-import com.fastshare.app.ui.handtransfer.HandTransferScreen
 import com.fastshare.app.ui.settings.SettingsScreen
 import com.fastshare.app.ui.update.UpdateGateHost
 
 sealed class Screen(val route: String, val titleRes: Int) {
     data object Gallery : Screen("gallery", R.string.gallery)
-    data object HandTransfer : Screen("hand_transfer", R.string.nav_hand_mode)
     data object Devices : Screen("devices", R.string.devices)
     data object Settings : Screen("settings", R.string.settings)
 }
@@ -69,7 +66,6 @@ private fun AppScaffold() {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
                     val items = listOf(
                         Screen.Gallery to Icons.Default.GridView,
-                        Screen.HandTransfer to Icons.Default.PanTool,
                         Screen.Devices to Icons.Default.Devices,
                         Screen.Settings to Icons.Default.Settings
                     )
@@ -107,7 +103,6 @@ private fun AppScaffold() {
             exitTransition = { fadeOut(tween(TRANSITION_MS)) }
         ) {
             composable(Screen.Gallery.route) { GalleryScreen() }
-            composable(Screen.HandTransfer.route) { HandTransferScreen() }
             composable(Screen.Devices.route) { DevicesScreen() }
             composable(Screen.Settings.route) { SettingsScreen() }
         }

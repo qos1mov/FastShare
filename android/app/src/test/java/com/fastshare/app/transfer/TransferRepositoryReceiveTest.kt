@@ -92,7 +92,9 @@ class TransferRepositoryReceiveTest {
         }
     }
 
-    private val data = ByteArray(120_000) { (it % 11).toByte() }
+    // A real PNG signature first: send() declares the type sniffed from these bytes.
+    private val data = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) +
+        ByteArray(120_000) { (it % 11).toByte() }
     private val sha = TransferIo.hex(MessageDigest.getInstance("SHA-256").digest(data))
 
     private fun offer(sha256: String = sha): TransferView = requireNotNull(

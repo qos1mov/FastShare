@@ -6,14 +6,22 @@ import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.device.DeviceSession
 import com.fastshare.app.device.KeystoreCryptoStore
 import com.fastshare.app.device.PrefsSessionStorage
+import com.fastshare.app.drop.IncomingCarry
+import com.fastshare.app.gallery.GalleryImage
 import com.fastshare.app.gallery.GalleryRepository
 import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.NetworkModule
+import com.fastshare.app.network.OfferSocket
+import com.fastshare.app.transfer.IncomingReceiver
 import com.fastshare.app.transfer.MediaStorePendingWriter
 import com.fastshare.app.transfer.TransferRepository
 import com.fastshare.app.update.UpdateChecker
 import com.fastshare.app.update.UpdateFlow
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 
 /**
@@ -42,7 +50,31 @@ class AppContainer(context: Context) {
         media = MediaStorePendingWriter(appContext.contentResolver, File(appContext.cacheDir, "incoming"))
     )
 
+    /** Lives as long as the process; background work of the receiver runs here. */
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Non-gesture receive: offers from paired phones are taken, saved and shown. */
+    val incoming: IncomingReceiver = IncomingReceiver(
+        appScope,
+        fetch = { session.withSession { api.incoming() }.items },
+        receive = { transfers.receive(it) }
+    )
+
+    /** Started while the app is in the foreground; every offer frame triggers a resync. */
+    val incomingCarry = IncomingCarry()
+    val offerSocket: OfferSocket = OfferSocket(
+        httpClient,
+        webSocketUrl,
+        session,
+        appScope,
+        onResync = { incoming.resync() },
+        onIncoming = { _, windowMs -> incomingCarry.mark(windowMs) }
+    )
+
     val gallery: GalleryRepository = GalleryRepository(appContext)
+
+    /** The one photo picked in Gallery; Hand Mode offers it first on its shelf. */
+    val pickedPhoto: MutableStateFlow<GalleryImage?> = MutableStateFlow(null)
 
     /** Measured once: whether this device runs Hand Transfer Mode fully, degraded or not at all. */
     val capability: CapabilityProfile by lazy { CapabilityProfile.of(AndroidDeviceFacts.read(appContext)) }

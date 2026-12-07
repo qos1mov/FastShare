@@ -67,7 +67,8 @@ data class GestureConfig(
     val minFramesForRelease: Int = 3,
     val minFramesForReceiverLoss: Int = 2,
     val minFramesForPhotoLoss: Int = 2,
-    val trackingLostTimeoutMs: Long = 800L
+    val trackingLostTimeoutMs: Long = 800L,
+    val edgeExitMargin: Float = 0.25f
 ) {
     init {
         require(minConfidence in 0f..1f) { "minConfidence must be in 0..1" }
@@ -76,6 +77,7 @@ data class GestureConfig(
         require(grabHysteresis >= 0f && releaseHysteresis >= 0f) { "hysteresis must be >= 0" }
         require(minFramesForGrab >= 1 && minFramesForRelease >= 1) { "frame counts must be >= 1" }
         require(minFramesForReceiverLoss >= 1 && minFramesForPhotoLoss >= 1) { "loss counts must be >= 1" }
+        require(edgeExitMargin in 0f..0.5f) { "edgeExitMargin must be in 0..0.5" }
         require(trackingLostTimeoutMs > 0L) { "trackingLostTimeoutMs must be > 0" }
     }
 
@@ -113,6 +115,9 @@ class GestureStateMachine(private val config: GestureConfig = GestureConfig()) {
 
     fun lastDropReason(): DroppedFrameReason? = lastDropReason
 
+    private var lastHandX = 0.5f
+    private var lastHandY = 0.5f
+
     fun onObservation(observation: HandObservation): GestureState = onEvent(GestureEvent.Observation(observation))
 
     fun onTick(timestampMs: Long): GestureState = onEvent(GestureEvent.Tick(timestampMs))
@@ -136,6 +141,8 @@ class GestureStateMachine(private val config: GestureConfig = GestureConfig()) {
         clearProgress()
         lastObservationTimeMs = null
         lastHandPresentTimeMs = null
+        lastHandX = 0.5f
+        lastHandY = 0.5f
         droppedFrames = 0
         lastDropReason = null
     }
@@ -172,13 +179,16 @@ class GestureStateMachine(private val config: GestureConfig = GestureConfig()) {
         val confident = observation != null &&
             observation.isHandPresent &&
             observation.confidence >= config.minConfidence
-        if (!confident) return onMissingHand(timestampMs, lastHandSeen)
+        if (!confident) return onMissingHand(timestampMs, lastHandSeen, fromFrame = observation != null)
 
+        val seen = requireNotNull(observation)
         lastHandPresentTimeMs = timestampMs
-        return onHand(requireNotNull(observation))
+        lastHandX = seen.handCenterX
+        lastHandY = seen.handCenterY
+        return onHand(seen)
     }
 
-    private fun onMissingHand(nowMs: Long, lastHandSeenMs: Long?): GestureState {
+    private fun onMissingHand(nowMs: Long, lastHandSeenMs: Long?, fromFrame: Boolean): GestureState {
         grabFrames = 0
         releaseFrames = 0
         if (state == GestureState.IDLE || state == GestureState.TRACKING_LOST) return state
@@ -187,7 +197,11 @@ class GestureStateMachine(private val config: GestureConfig = GestureConfig()) {
 
         clearProgress()
         receiverId = null
-        return if (state.carriesPhoto) {
+        return if (state.carriesPhoto && fromFrame && leftNearEdge()) {
+            // The hand carried the photo out of the frame toward the other phone: open the window.
+            // A stalled camera (tick) or a hand lost mid-frame still cancels.
+            transitionTo(GestureState.TRACKING_LOST)
+        } else if (state.carriesPhoto) {
             heldPhotoId = null
             transitionTo(GestureState.CANCELLED)
         } else {
@@ -333,6 +347,11 @@ class GestureStateMachine(private val config: GestureConfig = GestureConfig()) {
         return transitionTo(GestureState.RELEASED)
     }
 
+    private fun leftNearEdge(): Boolean {
+        val m = config.edgeExitMargin
+        return lastHandX <= m || lastHandX >= 1f - m || lastHandY <= m || lastHandY >= 1f - m
+    }
+
     private fun clearProgress() {
         grabFrames = 0
         releaseFrames = 0
@@ -371,17 +390,19 @@ class GestureStateMachine(private val config: GestureConfig = GestureConfig()) {
                 GestureState.TRACKING_LOST,
                 GestureState.CANCELLED
             ),
-            GestureState.HOLDING to setOf(GestureState.NEAR_RECEIVER, GestureState.CANCELLED),
+            GestureState.HOLDING to setOf(GestureState.NEAR_RECEIVER, GestureState.TRACKING_LOST, GestureState.CANCELLED),
             GestureState.NEAR_RECEIVER to setOf(
                 GestureState.HOLDING,
                 GestureState.RELEASE_CONFIRMING,
                 GestureState.RELEASED,
+                GestureState.TRACKING_LOST,
                 GestureState.CANCELLED
             ),
             GestureState.RELEASE_CONFIRMING to setOf(
                 GestureState.NEAR_RECEIVER,
                 GestureState.HOLDING,
                 GestureState.RELEASED,
+                GestureState.TRACKING_LOST,
                 GestureState.CANCELLED
             ),
             GestureState.RELEASED to emptySet(),

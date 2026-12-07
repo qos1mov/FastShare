@@ -146,6 +146,13 @@ class MemoryTransferRepo:
             if t.held and t.target_device_id == target_device_id and t.state is TransferState.READY
         ]
 
+    async def list_offered_for_target(self, target_device_id: str) -> list[Transfer]:
+        return [
+            copy.copy(t)
+            for t in self._items.values()
+            if t.target_device_id == target_device_id and t.state is TransferState.OFFERED
+        ]
+
     async def add_grant(self, grant: DownloadGrant) -> None:
         async with self._lock:
             self._grants[grant.grant_hash] = copy.copy(grant)

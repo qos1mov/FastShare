@@ -72,6 +72,10 @@ interface FastShareApi {
     @POST("api/v1/transfers/{id}/complete")
     suspend fun complete(@Path("id") transferId: String, @Body body: CompleteRequest): TransferView
 
+    /** Offers waiting for this receiver; re-read after every WebSocket (re)connect and offer frame. */
+    @GET("api/v1/transfers/incoming")
+    suspend fun incoming(): IncomingList
+
     @GET("api/v1/app/version")
     suspend fun appVersion(): AppVersionInfo
 }

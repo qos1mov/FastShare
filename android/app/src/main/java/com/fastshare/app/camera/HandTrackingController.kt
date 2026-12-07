@@ -71,7 +71,8 @@ class HandTrackingController(
         private set
 
     /** Call on the main thread. */
-    fun start(previewView: PreviewView) {
+    /** [previewView] null: no on-screen preview, the camera only feeds hand tracking. */
+    fun start(previewView: PreviewView? = null) {
         if (isRunning) return
         isRunning = true
         val gen = generation.incrementAndGet()
@@ -96,8 +97,9 @@ class HandTrackingController(
             try {
                 val p = future.get()
                 provider = p
-                val preview = Preview.Builder().build()
-                preview.setSurfaceProvider(previewView.surfaceProvider)
+                val preview = previewView?.let { v ->
+                    Preview.Builder().build().also { it.setSurfaceProvider(v.surfaceProvider) }
+                }
                 val a = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
@@ -106,7 +108,11 @@ class HandTrackingController(
                 analysis = a
                 p.unbindAll()
                 if (!p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)) throw CameraFailureException(CameraFailure.NO_CAMERA)
-                val camera = p.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, a)
+                val camera = if (preview != null) {
+                    p.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, a)
+                } else {
+                    p.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, a)
+                }
                 val live = camera.cameraInfo.cameraState
                 val observer = Observer<CameraState> { state -> onCameraState(state) }
                 live.observe(lifecycleOwner, observer)

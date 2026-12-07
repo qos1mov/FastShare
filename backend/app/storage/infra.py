@@ -302,6 +302,15 @@ class PgTransferRepo:
             rows = (await conn.execute(stmt)).all()
         return [_transfer(r) for r in rows]
 
+    async def list_offered_for_target(self, target_device_id: str) -> list[Transfer]:
+        stmt = sa.select(transfers_t).where(
+            transfers_t.c.target_device_id == target_device_id,
+            transfers_t.c.state == TransferState.OFFERED.value,
+        )
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(stmt)).all()
+        return [_transfer(r) for r in rows]
+
     async def add_grant(self, grant: DownloadGrant) -> None:
         async with self._engine.begin() as conn:
             await conn.execute(

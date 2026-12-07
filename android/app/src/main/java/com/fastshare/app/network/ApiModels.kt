@@ -70,6 +70,9 @@ data class AppVersionInfo(
     val signingCertSha256: String?
 )
 
+/** Response of GET /api/v1/transfers/incoming: offers waiting for this receiver. */
+data class IncomingList(val items: List<TransferView>)
+
 /** Server-to-client WebSocket frames (see shared/contract/ws_*.json). */
 data class WsServerFrame(
     val type: String,
@@ -80,5 +83,6 @@ data class WsServerFrame(
     @Json(name = "mime_type") val mimeType: String? = null,
     @Json(name = "size_bytes") val sizeBytes: Long? = null,
     val delivered: Boolean? = null,
-    val code: String? = null
+    val code: String? = null,
+    @Json(name = "window_seconds") val windowSeconds: Double? = null
 )

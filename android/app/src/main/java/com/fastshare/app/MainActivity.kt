@@ -29,4 +29,16 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    // Offers are signalled over one WebSocket while the app is visible; the receiver
+    // re-reads waiting offers on every connect, so nothing sent meanwhile is lost.
+    override fun onStart() {
+        super.onStart()
+        appContainer.offerSocket.start()
+    }
+
+    override fun onStop() {
+        appContainer.offerSocket.stop()
+        super.onStop()
+    }
 }

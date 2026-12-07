@@ -5,7 +5,18 @@ import java.io.IOException
 import retrofit2.HttpException
 
 /** Why a transfer failed; the UI shows one message per kind. */
-enum class TransferFailure { TOO_LARGE, STORAGE_FULL, INTEGRITY, NETWORK, RATE_LIMITED, SERVER, NOT_FOUND, SESSION, OTHER }
+enum class TransferFailure {
+    TOO_LARGE,
+    STORAGE_FULL,
+    INTEGRITY,
+    NETWORK,
+    RATE_LIMITED,
+    SERVER,
+    NOT_FOUND,
+    SESSION,
+    UNSUPPORTED_FORMAT,
+    OTHER
+}
 
 /** Maps any transfer error (and its causes) to a [TransferFailure]. Pure Kotlin for tests. */
 object TransferErrors {
@@ -13,6 +24,7 @@ object TransferErrors {
     private const val HTTP_NOT_FOUND = 404
     private const val HTTP_GONE = 410
     private const val HTTP_TOO_MANY_REQUESTS = 429
+    private const val HTTP_UNSUPPORTED_MEDIA_TYPE = 415
     private const val HTTP_SERVER_ERROR = 500
 
     fun classify(error: Throwable): TransferFailure {
@@ -27,6 +39,7 @@ object TransferErrors {
 
     private fun specific(e: Throwable): TransferFailure? = when (e) {
         is FileTooLargeException -> TransferFailure.TOO_LARGE
+        is UnsupportedImageFormatException -> TransferFailure.UNSUPPORTED_FORMAT
         is ChecksumMismatchException, is SizeMismatchException -> TransferFailure.INTEGRITY
         is SessionUnavailableException -> TransferFailure.SESSION
         is HttpException -> ofHttp(e.code())
@@ -36,6 +49,7 @@ object TransferErrors {
     private fun ofHttp(code: Int): TransferFailure = when {
         code == HTTP_NOT_FOUND || code == HTTP_GONE -> TransferFailure.NOT_FOUND
         code == HTTP_TOO_MANY_REQUESTS -> TransferFailure.RATE_LIMITED
+        code == HTTP_UNSUPPORTED_MEDIA_TYPE -> TransferFailure.UNSUPPORTED_FORMAT
         code >= HTTP_SERVER_ERROR -> TransferFailure.SERVER
         else -> TransferFailure.OTHER
     }

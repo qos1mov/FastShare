@@ -15,5 +15,6 @@ fun TransferFailure.messageRes(): Int = when (this) {
     TransferFailure.SERVER -> R.string.transfer_error_server
     TransferFailure.NOT_FOUND -> R.string.transfer_error_not_found
     TransferFailure.SESSION -> R.string.error_session
+    TransferFailure.UNSUPPORTED_FORMAT -> R.string.transfer_error_unsupported_format
     TransferFailure.OTHER -> R.string.transfer_failed
 }

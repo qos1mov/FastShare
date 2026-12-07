@@ -100,6 +100,8 @@ class TransferRepository(
             return withContext(Dispatchers.IO) {
                 val source = StreamSource { resolver.openInputStream(imageUri) ?: throw java.io.FileNotFoundException(imageUri.toString()) }
                 val measured = source.open().use { TransferIo.measure(it, maxUploadBytes) }
+                // Declare what the bytes are, not what the gallery says (server sniffs and answers 415).
+                val declaredMime = source.open().use { ImageMime.resolve(ImageMime.readHead(it), mimeType) }
                 currentCoroutineContext().ensureActive()
                 val idempotencyKey = UUID.randomUUID().toString()
                 val created = retry.run {
@@ -109,7 +111,7 @@ class TransferRepository(
                             CreateTransferRequest(
                                 targetDeviceId = targetDeviceId,
                                 filename = TransferIo.sanitizeDisplayName(displayName),
-                                mimeType = mimeType,
+                                mimeType = declaredMime,
                                 sizeBytes = measured.sizeBytes,
                                 sha256 = measured.sha256,
                                 held = held
@@ -117,7 +119,7 @@ class TransferRepository(
                         )
                     }
                 }
-                val body = StreamingRequestBody(source, mimeType.toMediaType(), measured.sizeBytes, onProgress)
+                val body = StreamingRequestBody(source, declaredMime.toMediaType(), measured.sizeBytes, onProgress)
                 val uploaded = try {
                     session.withSession { api.uploadContent(created.transferId, body) }
                 } catch (e: Exception) {

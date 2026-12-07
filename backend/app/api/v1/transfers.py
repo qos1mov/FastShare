@@ -8,11 +8,12 @@ import logging
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from starlette.requests import ClientDisconnect
 
 from app.container import Container
 from app.deps import AuthContext, AuthDep, ContainerDep
@@ -193,6 +194,53 @@ def _replay(existing: Transfer, body: CreateTransferRequest) -> Transfer:
     return existing
 
 
+class IncomingList(BaseModel):
+    items: list[TransferView]
+
+
+@router.get("/incoming", response_model=IncomingList)
+async def list_incoming(auth: AuthDep, container: ContainerDep) -> IncomingList:
+    """Offers waiting for this receiver, oldest first, so a reconnecting app misses none."""
+    now = container.now()
+    items = [x for x in await container.transfers.list_offered_for_target(auth.device_id) if x.expires_at > now]
+    items.sort(key=lambda x: x.created_at)
+    return IncomingList(items=[_view(x) for x in items])
+
+
+async def _notify_offer(request: Request, t: Transfer) -> None:
+    """Best effort push to a connected receiver; /incoming covers an offline one."""
+    hub: Any = getattr(request.app.state, "hub", None)
+    if hub is None:
+        return
+    await hub.send(
+        t.target_device_id,
+        {
+            "type": "transfer_offer",
+            "transfer_id": t.transfer_id,
+            "source_device_id": t.source_device_id,
+            "display_name": t.display_name,
+            "mime_type": t.mime_type,
+            "size_bytes": t.declared_size,
+        },
+    )
+
+
+async def _notify_incoming(request: Request, t: Transfer, window_seconds: float) -> None:
+    """Best effort: the receiver becomes the receiving side while the window is open."""
+    hub: Any = getattr(request.app.state, "hub", None)
+    if hub is None:
+        return
+    await hub.send(
+        t.target_device_id,
+        {
+            "type": "transfer_incoming",
+            "transfer_id": t.transfer_id,
+            "source_device_id": t.source_device_id,
+            "window_seconds": window_seconds,
+        },
+    )
+
+
 @router.get("/{transfer_id}", response_model=TransferView)
 async def get_transfer(transfer_id: str, auth: AuthDep, container: ContainerDep) -> TransferView:
     return _view(await _load_for(container, transfer_id, auth))
@@ -242,12 +290,14 @@ async def upload_content(transfer_id: str, request: Request, auth: AuthDep, cont
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "size does not match declared size")
         if digest.hexdigest() != t.declared_sha256:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "sha256 mismatch")
-    except BaseException:
+    except BaseException as exc:
         await _delete_blob(container, blob_key)
         try:
             await _set_state(container, transfer_id, TransferState.FAILED)
         except HTTPException:
             pass
+        if isinstance(exc, ClientDisconnect):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "upload interrupted") from exc
         raise
 
     def mark_ready(x: Transfer) -> None:
@@ -268,7 +318,9 @@ async def upload_content(transfer_id: str, request: Request, auth: AuthDep, cont
     if readied.held:
         # Not offered yet: the receiver's release gesture claims it through /release.
         return _view(readied)
-    return _view(await _set_state(container, transfer_id, TransferState.OFFERED))
+    offered = await _set_state(container, transfer_id, TransferState.OFFERED)
+    await _notify_offer(request, offered)
+    return _view(offered)
 
 
 class ReleaseResponse(BaseModel):
@@ -322,7 +374,7 @@ async def release(request: Request, auth: AuthDep, container: ContainerDep) -> R
 
 
 @router.post("/{transfer_id}/hand-left", response_model=TransferView)
-async def hand_left(transfer_id: str, auth: AuthDep, container: ContainerDep) -> TransferView:
+async def hand_left(transfer_id: str, request: Request, auth: AuthDep, container: ContainerDep) -> TransferView:
     """The source's hand carrying a held photo left the frame: this opens the window."""
     t = await _load_for(container, transfer_id, auth)
     if t.source_device_id != auth.device_id or not t.held:
@@ -336,11 +388,13 @@ async def hand_left(transfer_id: str, auth: AuthDep, container: ContainerDep) ->
         x.updated_at = x.hand_left_at
 
     try:
-        return _view(await container.transfers.update(transfer_id, mark))
+        updated = await container.transfers.update(transfer_id, mark)
     except NotFound as exc:
         raise _not_found() from exc
     except IllegalTransition as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, f"hand-left not allowed in state {exc.current.value}") from exc
+    await _notify_incoming(request, updated, container.settings.gesture_correlation_window_seconds)
+    return _view(updated)
 
 
 @router.post("/{transfer_id}/accept", response_model=GrantResponse)

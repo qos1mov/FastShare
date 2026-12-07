@@ -33,7 +33,9 @@
     <string name="gallery_partial_access">You allowed access to some photos only.</string>
     <string name="gallery_empty">No photos on this phone</string>
     <string name="gallery_error">Could not load your photos</string>
-    <string name="gallery_long_press_hint">Long-press a photo to send it</string>
+    <string name="gallery_tap_hint">Tap a photo to select it, then send it by hand</string>
+    <string name="gallery_select_photo">Select photo</string>
+    <string name="gallery_send_selected">Send by hand</string>
     <string name="gallery_choose_receiver">Send to</string>
     <string name="gallery_no_receiver">Pair a phone first on the Devices tab</string>
     <string name="gallery_send_without_gesture">Send without gesture (fallback)</string>
@@ -114,4 +116,7 @@
     <string name="transfer_error_rate_limited">Too many transfers right now. Wait a moment and try again.</string>
     <string name="transfer_error_server">The FastShare server had a problem. Try again later.</string>
     <string name="transfer_error_not_found">This transfer is no longer available.</string>
+    <string name="action_ok">OK</string>
+    <string name="gallery_hand_ready">Photo ready. Close your hand over the grid to pick it up.</string>
+    <string name="transfer_error_unsupported_format">This photo format is not supported. Use JPEG, PNG, WebP or HEIC.</string>
 </resources>
