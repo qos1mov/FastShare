@@ -1,6 +1,6 @@
 # FastShare API (v1)
 
-This file lists every route exposed by `backend/app`. It was checked against the live `/openapi.json` (21 operations) on 2026-12-05. The WebSocket route is not part of OpenAPI and is documented from `backend/app/api/v1/ws.py`.
+This file lists every route exposed by `backend/app`. It was checked against the live `/openapi.json` (22 operations) on 2026-12-05. The WebSocket route is not part of OpenAPI and is documented from `backend/app/api/v1/ws.py`.
 
 Base URL: `https://<host>/` (release builds take it from `FASTSHARE_PROD_URL`; debug builds use `fastshareLocalUrl`, default `http://127.0.0.1:8000/`, reached from an emulator or USB phone with `adb reverse tcp:8000 tcp:8000`).
 
@@ -26,8 +26,11 @@ The server stores only the SHA-256 of the token. Validation errors return `422` 
 | Method | Path | Auth | Response |
 |--------|------|------|----------|
 | GET | `/api/v1/app/version` | no | `VersionInfo`: `latestVersionCode`, `latestVersionName`, `minSupportedVersionCode`, `mandatory`, `notes`, `apkUrl`, `apkSha256`, `signingCertSha256` |
+| GET | `/api/v1/app/apk` | no | the published release APK (`application/vnd.android.package-archive`, header `X-Content-SHA256`); 404 when none is published |
 
 `apkUrl` is served only for hosts in the allowlist (`app_apk_allowed_hosts`); otherwise it is `null`.
+
+With `FASTSHARE_APP_RELEASE_DIR` and an https `FASTSHARE_PUBLIC_BASE_URL` set, the release that the server timer published in `latest.json` wins: it is served as mandatory, with `minSupportedVersionCode` equal to it, and `apkUrl` points at `GET /api/v1/app/apk` on this backend. An older app cannot be used until it installs that release.
 
 ## Devices
 

@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     app_apk_url: str = ""
     app_apk_sha256: str = ""
     app_signing_cert_sha256: str = ""
+    # Directory the release timer fills (latest.json plus the APK); empty disables it.
+    app_release_dir: str = ""
+    # Public https base URL of this backend, used to build the APK download URL.
+    public_base_url: str = ""
     app_apk_allowed_hosts: list[str] = Field(default_factory=lambda: ["github.com", "objects.githubusercontent.com"])
 
     @model_validator(mode="after")
