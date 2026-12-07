@@ -14,17 +14,17 @@ Signed APKs are published on the [Releases page](https://github.com/qos1mov/Fast
 
 https://github.com/qos1mov/FastShare
 
-## Current status (2026-12-05)
+## Current status
 
 | Area | Status |
 |------|--------|
-| FastAPI backend (devices, pairing, transfers, WebSocket, gesture correlation) | Implemented, unit and integration tested |
-| Android app (gallery, transfers, Hand Mode, updates) | Implemented, unit and Robolectric tested |
-| CI (12 jobs, SHA-pinned actions) | Implemented, actionlint clean; first GitHub run pending push |
-| Signed release automation | Implemented; blocked until the `FASTSHARE_PROD_URL` repository variable is set |
-| Emulator and physical-device testing | Not verified (no device attached) |
+| FastAPI backend (devices, pairing, transfers, WebSocket, gesture correlation, update metadata) | Implemented, unit and integration tested (line coverage over 90%) |
+| Android app (Gallery, Devices, Hand Mode, mandatory updates) | Implemented, unit and Robolectric tested; lint 0 warnings |
+| CI, CodeQL, dependency review, Dependabot | Running on GitHub; every push to `main` publishes a signed release |
+| Home server over Tailscale Funnel | Running; public smoke test in `scripts/smoke_public.py` |
+| Physical-device testing | Not verified until reported from real phones |
 
-Full matrix: `docs/PROJECT_STATUS.md`. Measured numbers: `docs/TESTING.md`.
+Full matrix: `docs/PROJECT_STATUS.md`. Measured numbers: `docs/TESTING.md`. Changes: `CHANGELOG.md`.
 
 ## Structure
 
@@ -64,6 +64,10 @@ Set `ANDROID_HOME` or `sdk.dir` in an untracked `local.properties`. Details: `do
 - [Release](docs/RELEASE.md)
 - [Testing](docs/TESTING.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Operations](docs/OPERATIONS.md)
+- [Deploy](docs/DEPLOY.md)
+- [Google Play readiness](docs/PLAY_STORE.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
 - [Device compatibility](docs/DEVICE_COMPATIBILITY.md)
 - [Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 

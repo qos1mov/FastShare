@@ -27,7 +27,7 @@ To share a photo without its location, turn off location tagging in the camera a
 
 ## Update check
 
-At startup the app calls `GET /api/v1/app/version`. The request carries no token and no device ID. The response tells the app whether a newer or mandatory version exists. If the network fails, the app keeps working (it fails open). An offered APK is installed only after the user confirms, its SHA-256 matches, and its signing certificate equals the installed app's.
+Each time the app comes to the foreground it calls `GET /api/v1/app/version`. The request carries no token and no device ID. Every newer release is mandatory: the app is blocked until it is installed. If the first check fails because there is no network, the app still opens; a block once shown is not lifted by a later failed check. The APK is downloaded from this app's own server or from GitHub release assets and is installed only after the user confirms in the Android installer, its SHA-256 matches, and its package, version and signing certificate match the installed app.
 
 ## Permissions
 
