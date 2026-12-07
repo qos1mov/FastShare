@@ -50,3 +50,5 @@ Grep: `git grep -nE 'TODO|FIXME|readBytes|@Ignore|pytest\.skip|print\(|10\.0\.2\
 | REQUEST_INSTALL_PACKAGES | Used by `UpdateInstaller` and `InstallStatusReceiver` (PackageInstaller session the user confirms) |
 | ACCESS_NETWORK_STATE | Unused by app code; removed from the app manifest. The merged manifest still gets it from transport-runtime and transport-backend-cct |
 | BLUETOOTH, BLUETOOTH_CONNECT, BLUETOOTH_SCAN | Unused; removed earlier (8247048) |
+
+- Stage B close-out (2026-12-07): HEAD 72674ba, 6 local commits ahead of origin/main (unpushed). Backend 223 unit + 7 integration; Android 342 tests, lint 0 errors / 13 warnings, GRADLE_EXIT=0. HAND_TRANSFER: 14 COVERED, 15 FIXED, 7 NOT VERIFIED, 0 GAP. Next: Step 4 (Funnel home server, signed APK), then Stages C-H.

@@ -160,3 +160,29 @@ Run at b7e2f13: 40 paired devices, 200 full transfers (create, 64 KB PNG upload,
 ### Not verified
 
 Phone behaviour of the gallery send, the hand drop and the receiver-with-a-pick case on v0.1.125 is NOT VERIFIED until tested on two real phones.
+
+## Stage B close-out (2026-12-07)
+
+Measured on nix after the last code change (72674ba). PostgreSQL 55440 and Redis 56390 recreated on 127.0.0.1 after a reboot.
+
+| Check | Result |
+| --- | --- |
+| Backend ruff format / ruff check / mypy app | clean (44 files; 23 source files) |
+| Backend pytest unit | 223 passed, 7 deselected (+4 test_decline_and_clock, +3 test_held_expiry) |
+| Backend alembic upgrade head + pytest -m integration | 7 passed |
+| repo_validate | OK, 234 tracked files |
+| Gradle ktlintFormat, then ktlintCheck testDebugUnitTest lintDebug assembleDebug assembleRelease | GRADLE_EXIT=0 (log /tmp/fs-gradle-stageB3.log) |
+| Android JUnit XML | 342 tests, 0 failures, 0 errors, 0 skipped (ScreensUiTest 13, HandShareLifecycleTest 4, HandDropSessionCancelTest 2) |
+| Android lint | 0 errors, 13 warnings (10 GradleDependency, 3 ObsoleteLintCustomCheck) |
+| Release APK | R8 minified, unsigned locally (keystore env vars unset in this run) |
+
+Mutation spot-checks (each file backed up, mutated, restored, compared with cmp, MUTATED count 0):
+
+| Mutant | Result |
+| --- | --- |
+| reject without the receiver guard | killed (test_decline_and_clock) |
+| release window without its lower bound | killed (test_decline_and_clock) |
+| cleanup never expires / keeps the blob | both killed (test_held_expiry) |
+| HandShareLifecycle ignores ON_STOP / cancels on the receiver | both killed |
+| GalleryHandFooter gated on capability / ignores sending | both killed (ScreensUiTest) |
+| CancellationException swallowed in the save block / in ReceiverDropCoordinator | both killed (HandDropSessionCancelTest); a first attempt did not compile and was not counted |

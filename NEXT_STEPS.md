@@ -28,7 +28,7 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
 ## Final production mission (FastShare_FINAL_PRODUCTION_PROMPT.md)
 
 - [x] Stage A (2026-12-06): baseline and triage; Hand Transfer work committed; measured table in docs/TESTING.md (backend 140 unit + 7 integration, Android 246 tests incl. 9 Robolectric, GRADLE_EXIT=0, repo_validate OK; actionlint not run, tool missing)
-- [ ] Stage B (in progress): finish and harden Hand Transfer
+- [x] Stage B: finish and harden Hand Transfer (no GAP left in docs/HAND_TRANSFER.md: 14 COVERED, 15 FIXED, 7 NOT VERIFIED)
   - [x] StallWatchdog: a stalled camera times a held photo out; repeated CANCELLED withdraws once (07d52d5)
   - [x] Exhaustive gesture, rearm, receiver choice and session tables; docs/HAND_TRANSFER.md matrix (90ca4c5, a95c3e4)
   - [x] Client RetryPolicy: create keeps one Idempotency-Key, download restarts, failed PUT not replayed, 429 Retry-After (f2443ed)
@@ -38,9 +38,9 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
   - [x] Idempotency-Key reused with a different payload returns 409 (9bc45e1); keyset pagination of GET /api/v1/devices (7305156)
   - [x] Camera permission: CameraAccessPolicy (ASK/BLOCKED), Open Settings after a permanent denial, re-check on ON_RESUME; StringParityTest for values/ vs values-uz/
   - [x] Typed camera failures: in use, disabled, no front camera, model (039cc60)
-  - [ ] Camera lifecycle: orientation, process death, camera binder leak test
+  - [x] Camera lifecycle: TrackingResourcesTest, HandShareLifecycle (20045f0), held expiry after process death (139606e), coroutine cancel (72674ba); orientation portrait-locked
   - [x] DropChainTest: full drop and cancel through real HandDropSession/RealDropPort/TransferRepository over a fake backend (Android 286 tests)
-  - [ ] Large file constant-memory, per-MIME, EXIF decision, storage full, typed UI errors, MediaStore 26-28
+  - [x] Large file constant-memory, per-MIME, EXIF decision, storage full, typed UI errors, MediaStore 26-28 (6515d95, 6e4409e, 633735d, 08df31f, 90ebab2); decline and clock skew (b796b58); send without gesture for every HandModeSupport (c247eb6)
 - [ ] Stage C: backend production hardening
 - [ ] Stage D: Android production hardening (incl. the 25 lint warnings)
 - [ ] Stage E: CI/CD and release (push to a branch, green GitHub CI)
