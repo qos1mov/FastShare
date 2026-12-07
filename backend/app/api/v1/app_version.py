@@ -4,7 +4,7 @@ When a release directory is configured, a timer on the server drops each new sig
 release there and writes ``latest.json``. That release is then the only supported
 version: it is served as mandatory with ``minSupportedVersionCode`` equal to it, so an
 older app cannot be used until it updates. The APK itself is served by this backend,
-because the GitHub repository is private and phones cannot download its assets.
+so phones fetch it from the same public URL they already use for the API.
 """
 
 from __future__ import annotations

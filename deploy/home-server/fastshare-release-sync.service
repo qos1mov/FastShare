@@ -1,0 +1,10 @@
+[Unit]
+Description=FastShare: publish the newest signed GitHub release to the home server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=FASTSHARE_APP_RELEASE_DIR=%h/.fastshare/server/releases
+ExecStart=%h/.fastshare/server/bin/release_sync.sh
+Nice=10
