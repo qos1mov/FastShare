@@ -16,3 +16,5 @@ This file exists for session recovery. Detailed status: `docs/PROJECT_STATUS.md`
 - Final production mission: Stage A done (see docs/TESTING.md "Stage A baseline"): backend 140 unit + 7 integration, Android 246 tests (237 JVM + 9 Robolectric), lint 0 errors / 25 warnings, release APK R8 unsigned locally; actionlint not installed. Next: Stage B.
 - Stage B in progress (2026-12-06, HEAD 4ce71c2, main 15 ahead of origin/main, unpushed): backend 151 unit + 7 integration, ruff/mypy clean; Android 275 tests (266 JVM + 9 Robolectric), lint 0 errors / 25 warnings, GRADLE_EXIT=0. Open Stage B items are listed in NEXT_STEPS.md. Merge to main and any release need explicit user permission.
 - Stage B close-out (2026-12-07): HEAD 72674ba, 6 local commits ahead of origin/main (unpushed). Backend 223 unit + 7 integration; Android 342 tests, lint 0 errors / 13 warnings, GRADLE_EXIT=0. HAND_TRANSFER: 14 COVERED, 15 FIXED, 7 NOT VERIFIED, 0 GAP. Next: Step 4 (Funnel home server, signed APK), then Stages C-H.
+<!-- stage-gh -->
+- Stages C-H done; see docs/FINAL_REPORT.md. Device behaviour NOT VERIFIED until reported from phones.

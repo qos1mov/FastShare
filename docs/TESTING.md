@@ -186,3 +186,7 @@ Mutation spot-checks (each file backed up, mutated, restored, compared with cmp,
 | HandShareLifecycle ignores ON_STOP / cancels on the receiver | both killed |
 | GalleryHandFooter gated on capability / ignores sending | both killed (ScreensUiTest) |
 | CancellationException swallowed in the save block / in ReceiverDropCoordinator | both killed (HandDropSessionCancelTest); a first attempt did not compile and was not counted |
+<!-- stage-gh -->
+## Final run (Stages C-H)
+
+Backend: 241 unit + 7 integration passed; line 93.1%, branch 88.7%; bandit 0, pip-audit clean; migrations up/down on the test DB. Android: 351 tests, 0 failures/errors/skips; lint 0 errors, 0 warnings. Validator OK (259 files). Clean clone: backend 241 passed, Android 351 passed. Public smoke passed. Details: docs/REVIEW.md, docs/FINAL_REPORT.md.

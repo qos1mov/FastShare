@@ -49,3 +49,6 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
 - [ ] Stage F: documentation and compliance
 - [ ] Stage G: self-review and independent verification
 - [ ] Stage H: final verification and ship
+<!-- stage-gh -->
+- [x] Stages C-H: Docker image, CodeQL/dependency review/Dependabot, lint 0 warnings, CHANGELOG/notices/OPERATIONS/PLAY_STORE, hostile review and clean clone (docs/REVIEW.md), docs/FINAL_REPORT.md
+- [ ] Phone checklist in docs/FINAL_REPORT.md (user action; NOT VERIFIED until reported)
