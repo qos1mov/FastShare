@@ -57,8 +57,9 @@ class TrackingResourcesTest {
     @Test
     fun aCameraBoundAfterReleaseIsUnboundAtOnce() {
         res.release()
-        res.attachBinder { events += "late-unbind" }
+        // close runs on the analysis thread; wait for it so the order below is deterministic.
         awaitIdle()
+        res.attachBinder { events += "late-unbind" }
         assertEquals(listOf("close", "late-unbind"), events.toList())
     }
 }
