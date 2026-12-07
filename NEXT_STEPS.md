@@ -20,7 +20,7 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
 - [x] Stage 7e: release keystore generated at ~/.fastshare/release (outside git), 4 secrets and FASTSHARE_RELEASE_CERT_SHA256 set; local signed build verified
 - [x] Stage 7f: auto-release job in ci.yml on push to main (393c58e), tag-collision warning (1d11e77); actionlint 1.7.12 clean (checksum verified)
 - [x] Stage 8: docs BUILD, RELEASE, PRIVACY, TROUBLESHOOTING; API.md matches the 20 operations in /openapi.json (5b273da); SECURITY, TESTING, DEVICE_COMPATIBILITY, README, ARCHITECTURE updated
-- [ ] BLOCKED on the user: gh variable set FASTSHARE_PROD_URL -R qos1mov/FastShare --body 'https://<real-host>/'
+- [x] FASTSHARE_PROD_URL repository variable set; it equals the Funnel URL (checked 2026-12-07)
 - [ ] Back up ~/.fastshare/release offline (user action)
 - [ ] Stage 9: self-review of ce2f8ed..HEAD
 - [ ] Stage 10: final verification, push to origin main, green CI
@@ -41,6 +41,7 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
   - [x] Camera lifecycle: TrackingResourcesTest, HandShareLifecycle (20045f0), held expiry after process death (139606e), coroutine cancel (72674ba); orientation portrait-locked
   - [x] DropChainTest: full drop and cancel through real HandDropSession/RealDropPort/TransferRepository over a fake backend (Android 286 tests)
   - [x] Large file constant-memory, per-MIME, EXIF decision, storage full, typed UI errors, MediaStore 26-28 (6515d95, 6e4409e, 633735d, 08df31f, 90ebab2); decline and clock skew (b796b58); send without gesture for every HandModeSupport (c247eb6)
+- [x] Step 4: home server via Tailscale Funnel: systemd user units active, public smoke passed (scripts/smoke_public.py, cd46e33), CI release v0.1.129 signed APK verified (apksigner OK, cert matches FASTSHARE_RELEASE_CERT_SHA256, Funnel URL in dex, no loopback, cleartext off); phone checklist NOT VERIFIED until the user reports
 - [ ] Stage C: backend production hardening
 - [ ] Stage D: Android production hardening (incl. the 25 lint warnings)
 - [ ] Stage E: CI/CD and release (push to a branch, green GitHub CI)

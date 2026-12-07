@@ -62,6 +62,14 @@ Funnel:
 
 `/openapi.json` and `/docs` return 404 under the prod profile by design.
 
+End-to-end smoke test over the public URL (standard library only; registers and pairs two
+throwaway devices, sends a PNG through create, upload, accept, download with a sha256 check and
+complete, expects 401 for a bad token and 429 with Retry-After, then revokes both devices):
+
+    python3 scripts/smoke_public.py <public-url>
+
+It prints one `ok` line per step and `SMOKE PASSED`; any failure exits 1 with a `FAIL` line.
+
 An end-to-end smoke test (register two devices, pair, create, upload, accept, download with a SHA-256 check, complete, then revoke the test devices) ran against the public URL and passed.
 
 ### App build
