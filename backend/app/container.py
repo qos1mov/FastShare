@@ -36,6 +36,7 @@ class Container:
     register_ip_limiter: TokenBucketLimiter
     register_global_limiter: TokenBucketLimiter
     transfer_device_limiter: TokenBucketLimiter
+    pairing_claim_limiter: TokenBucketLimiter
     now: Callable[[], datetime] = _utcnow
     monotonic: Callable[[], float] = time.monotonic
     closers: list[Callable[[], object]] = field(default_factory=list)
@@ -60,6 +61,7 @@ def build_memory_container(
         register_ip_limiter=TokenBucketLimiter(settings.register_rate_per_ip_per_minute, monotonic),
         register_global_limiter=TokenBucketLimiter(settings.register_rate_global_per_minute, monotonic),
         transfer_device_limiter=TokenBucketLimiter(settings.transfer_rate_per_device_per_minute, monotonic),
+        pairing_claim_limiter=TokenBucketLimiter(settings.pairing_claim_rate_per_device_per_minute, monotonic),
         now=now,
         monotonic=monotonic,
     )

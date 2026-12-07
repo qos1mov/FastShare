@@ -439,6 +439,7 @@ def build_infra_container(settings: Settings) -> Container:
         register_ip_limiter=TokenBucketLimiter(settings.register_rate_per_ip_per_minute, time.monotonic),
         register_global_limiter=TokenBucketLimiter(settings.register_rate_global_per_minute, time.monotonic),
         transfer_device_limiter=TokenBucketLimiter(settings.transfer_rate_per_device_per_minute, time.monotonic),
+        pairing_claim_limiter=TokenBucketLimiter(settings.pairing_claim_rate_per_device_per_minute, time.monotonic),
         closers=closers,
         db_ping=db_ping,
     )

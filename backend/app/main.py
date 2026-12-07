@@ -5,10 +5,10 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -21,6 +21,13 @@ from app.logging_config import configure_logging
 log = logging.getLogger("fastshare")
 
 API_VERSION = "1.0.0"
+
+# Sent on every HTTP response: token-bearing JSON is never cached by a proxy or sniffed as another type.
+_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+}
 
 
 def create_app(settings: Settings | None = None, container: Container | None = None) -> FastAPI:
@@ -62,6 +69,13 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     )
     app.state.container = resolved
     app.state.hub = ws.ConnectionHub()
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        response = await call_next(request)
+        for name, value in _SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        return response
 
     if settings.cors_origins:
         # Bearer tokens are sent in headers, never cookies, so credentials stay off.

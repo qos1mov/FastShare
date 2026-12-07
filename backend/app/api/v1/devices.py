@@ -114,6 +114,14 @@ async def create_pairing_code(auth: AuthDep, container: ContainerDep) -> Pairing
 
 @router.post("/pairing/claim", response_model=PairingClaimResponse)
 async def claim_pairing_code(body: PairingClaimRequest, auth: AuthDep, container: ContainerDep) -> PairingClaimResponse:
+    # Counted before the code is looked up: a wrong guess costs the same as a real claim.
+    wait = await container.pairing_claim_limiter.acquire(auth.device_id)
+    if wait:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "pairing rate limit exceeded",
+            headers={"Retry-After": str(wait)},
+        )
     code = await container.pairing.consume_code(normalize_pairing_code(body.code), container.now())
     if code is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "pairing code not found or expired")
