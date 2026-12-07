@@ -121,3 +121,42 @@ Mutation spot-checks (each file backed up, mutated, restored and compared with c
 | ratelimit acquire rounding floor instead of ceil | killed: 2 failures |
 
 A Gradle run with `-x downloadHandModel` fails in mergeDebugAssets before any test runs; such a run is never counted as a killed mutant.
+
+## Production hardening (2026-12-07)
+
+Each number below was measured on the `nix` host at the commit named in the row.
+
+| Check | Commit | Result |
+| --- | --- | --- |
+| Android `ktlintCheck testDebugUnitTest lintDebug assembleDebug` | 21cb685 | 334 tests, 0 failures, 0 skipped; lint 0 errors, 17 warnings (14 GradleDependency, 3 ObsoleteLintCustomCheck) |
+| Backend ruff, mypy (strict), `pytest -q` | d415c95 | clean; 216 passed, 7 deselected |
+| Backend `pytest -q -m integration` (PostgreSQL 55440, Redis 56390) | d415c95 | 7 passed |
+| Backend coverage, unit + integration (`--cov=app --cov-branch`) | 6f84a54 | line 92.9%, branch 88.3% (CI gate: 90 / 85) |
+| pip-audit `-r backend/requirements.txt` | 9437ef5 | no known vulnerabilities |
+| bandit `backend/app` | 9437ef5 | no issues |
+| Mutation: pairing-claim limiter removed, security headers removed | d415c95 | both mutants fail `test_security_hardening.py` |
+| Alembic round trip on the test DB (`downgrade base`, `upgrade head`, `downgrade -1`, `upgrade head`) | 6f84a54 | exit 0, then 7 integration passed |
+| Restore drill (`deploy/home-server/restore_drill.sh`) | b7e2f13 | every table row count equal to live (`MISMATCH=0`), alembic 0002 |
+
+Coverage was not re-measured after d415c95 added the limiter and headers; CI enforces the gate on every push.
+
+### Load test
+
+`scripts/load/run_isolated.sh` starts a separate backend on 127.0.0.1:8010 against the throwaway test PostgreSQL and Redis (rate limits raised only there), runs `scripts/load/load_test.py`, then stops it. It never touches the production server.
+
+Run at b7e2f13: 40 paired devices, 200 full transfers (create, 64 KB PNG upload, accept, download with SHA-256 check, complete), 20 concurrent, one uvicorn worker.
+
+| Stage | p50 | p95 | p99 |
+| --- | --- | --- | --- |
+| create | 166 ms | 249 ms | 276 ms |
+| upload | 226 ms | 359 ms | 388 ms |
+| accept | 149 ms | 215 ms | 265 ms |
+| download | 162 ms | 215 ms | 233 ms |
+| complete | 140 ms | 208 ms | 228 ms |
+| full transfer | 850 ms | 1172 ms | 1247 ms |
+
+200/200 succeeded, 0 errors, 23 transfers/s, server RSS about 110 MB. Latency here is mostly queueing of 20 concurrent flows on one worker on the same host; it excludes the phone network and Funnel, which dominate the 3-6 s users see on real phones.
+
+### Not verified
+
+Phone behaviour of the gallery send, the hand drop and the receiver-with-a-pick case on v0.1.125 is NOT VERIFIED until tested on two real phones.
