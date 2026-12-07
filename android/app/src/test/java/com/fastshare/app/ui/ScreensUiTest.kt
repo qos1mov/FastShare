@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -21,9 +22,11 @@ import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.core.HandModeSupport
 import com.fastshare.app.core.UnsupportedReason
 import com.fastshare.app.ui.gallery.GalleryEmpty
+import com.fastshare.app.ui.gallery.GalleryHandFooter
 import com.fastshare.app.ui.gallery.GalleryPermissionDenied
 import com.fastshare.app.ui.gallery.HandCameraNotice
 import com.fastshare.app.ui.gallery.HandNotice
+import com.fastshare.app.ui.gallery.HandNotices
 import com.fastshare.app.ui.settings.SettingsContent
 import com.fastshare.app.ui.settings.labelRes
 import com.fastshare.app.ui.theme.FastShareTheme
@@ -218,6 +221,59 @@ class ScreensUiTest {
         rule.onNodeWithText(str(R.string.action_retry)).performClick()
         assertEquals(1, retried)
         assertClickablesAtLeast48dp()
+    }
+
+    @Test
+    fun sendWithoutGestureWorksForEveryHandModeSupport() {
+        val profiles = HandModeSupport.values().map { support ->
+            val reason = if (support == HandModeSupport.UNSUPPORTED) UnsupportedReason.NO_FRONT_CAMERA else UnsupportedReason.NONE
+            CapabilityProfile(support, reason)
+        }
+        val current = mutableStateOf(profiles.first())
+        var sent = 0
+        show {
+            val p = current.value
+            GalleryHandFooter(
+                notice = HandNotices.resolve(p.handModeAvailable, hasCamera = false, blocked = false, failure = null),
+                capability = p,
+                failure = null,
+                hasPicked = true,
+                sending = false,
+                onGrant = {},
+                onOpenSettings = {},
+                onRetry = {},
+                onSend = { sent++ }
+            )
+        }
+        profiles.forEachIndexed { i, p ->
+            rule.runOnIdle { current.value = p }
+            rule.onNodeWithText(str(R.string.gallery_send_without_gesture)).assertIsDisplayed().assertHasClickAction().performClick()
+            assertEquals("${p.support}", i + 1, sent)
+            assertClickablesAtLeast48dp()
+        }
+    }
+
+    @Test
+    fun noPickedPhotoShowsNoSendButtonAndSendingIgnoresClicks() {
+        val picked = mutableStateOf(false)
+        var sent = 0
+        show {
+            GalleryHandFooter(
+                notice = HandNotice.NONE,
+                capability = CapabilityProfile(HandModeSupport.SUPPORTED, UnsupportedReason.NONE),
+                failure = null,
+                hasPicked = picked.value,
+                sending = true,
+                onGrant = {},
+                onOpenSettings = {},
+                onRetry = {},
+                onSend = { sent++ }
+            )
+        }
+        rule.onNodeWithText(str(R.string.gallery_send_without_gesture)).assertDoesNotExist()
+        rule.runOnIdle { picked.value = true }
+        rule.onNodeWithText(str(R.string.gallery_send_without_gesture)).performClick()
+        assertEquals(0, sent)
     }
 }
 

@@ -377,22 +377,17 @@ fun GalleryScreen() {
                     HandFlightOverlay(hand, pickedImage, Modifier.fillMaxSize())
                 }
                 val picked = pickedImage
-                HandCameraNotice(
+                GalleryHandFooter(
                     notice = HandNotices.resolve(container.capability.handModeAvailable, hand.hasCamera, cameraBlocked, hand.cameraFailure),
                     capability = container.capability,
                     failure = hand.cameraFailure,
+                    hasPicked = picked != null,
+                    sending = sending,
                     onGrant = { cameraLauncher.launch(Manifest.permission.CAMERA) },
                     onOpenSettings = { context.openAppSettings() },
                     onRetry = hand.retryCamera,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin, vertical = 8.dp)
+                    onSend = { picked?.let { chooseReceiver(it) } }
                 )
-                if (picked != null) {
-                    SecondaryButton(
-                        text = sendLabel,
-                        modifier = Modifier.fillMaxWidth().padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp),
-                        onClick = { if (!sending) chooseReceiver(picked) }
-                    )
-                }
             }
         }
     }
