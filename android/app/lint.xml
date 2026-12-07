@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Justified lint exceptions. Every other check keeps its default severity.
+
+  GradleDependency: newer AndroidX releases (core, lifecycle, activity, navigation, camera) need a
+  newer AGP/Kotlin/compileSdk and change CameraX behaviour that only a phone can verify. Dependabot
+  (.github/dependabot.yml) proposes each bump weekly as its own pull request, where it is tested.
+
+  ObsoleteLintCustomCheck: the lint registries shipped inside androidx.navigation 2.8.x were compiled
+  against an older lint API, so lint skips them. Nothing in this app is wrong; the warning goes away
+  with the navigation update above.
+-->
+<lint>
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="ObsoleteLintCustomCheck" severity="ignore" />
+</lint>
