@@ -51,3 +51,7 @@ android/local.properties
 android/app/build/
 /android/**/build/
 backend/var/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
