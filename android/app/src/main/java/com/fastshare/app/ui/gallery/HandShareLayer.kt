@@ -223,20 +223,14 @@ fun rememberHandShare(
     // Leaving the foreground stops the camera; it never resumes on its own.
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_STOP -> foreground = false
-                Lifecycle.Event.ON_RESUME -> {
-                    foreground = true
-                    hasCamera = cameraGranted(context)
-                }
-                else -> Unit
-            }
+            foreground = HandShareLifecycle.foregroundAfter(event, foreground)
+            if (event == Lifecycle.Event.ON_RESUME) hasCamera = cameraGranted(context)
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
-    val running = available && hasCamera && foreground && cameraFailure == null
+    val running = HandShareLifecycle.running(available, hasCamera, foreground, cameraFailure)
 
     // Switching between sending and receiving restarts the camera on a quiet machine.
     DisposableEffect(running, isSender, controller) {
@@ -256,7 +250,7 @@ fun rememberHandShare(
         }
         onDispose {
             controller.stop()
-            if (running && isSender) session.cancelHeld()
+            if (HandShareLifecycle.cancelHeldOnStop(running, isSender)) session.cancelHeld()
         }
     }
 
