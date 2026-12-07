@@ -50,6 +50,7 @@ class HandTrackingController(
 ) : DefaultLifecycleObserver {
 
     private var executor: ExecutorService? = null
+    private var resources: TrackingResources? = null
 
     @Volatile
     private var landmarker: HandLandmarker? = null
@@ -79,8 +80,12 @@ class HandTrackingController(
         lifecycleOwner.lifecycle.addObserver(this)
         val exec = Executors.newSingleThreadExecutor()
         executor = exec
+        val res = TrackingResources(exec)
+        resources = res
         try {
-            landmarker = createLandmarker(gen)
+            val lm = createLandmarker(gen)
+            landmarker = lm
+            res.landmarker = AutoCloseable { lm.close() }
         } catch (e: Exception) {
             stop()
             onError(CameraFailureException(CameraFailure.MODEL, e))
@@ -118,6 +123,7 @@ class HandTrackingController(
                 live.observe(lifecycleOwner, observer)
                 cameraState = live
                 stateObserver = observer
+                res.attachBinder { p.unbindAll() }
             } catch (e: Exception) {
                 stop()
                 onError(e)
@@ -139,17 +145,11 @@ class HandTrackingController(
         analysis = null
         provider?.unbindAll()
         provider = null
-        // Close the landmarker on the analysis thread, after any frame it is still analysing (audit B-2).
-        val lm = landmarker
+        // Unbind, then close the landmarker on the analysis thread after any frame still running, once (audit B-2).
         landmarker = null
-        val exec = executor
         executor = null
-        if (exec != null) {
-            exec.execute { lm?.close() }
-            exec.shutdown()
-        } else {
-            lm?.close()
-        }
+        resources?.release()
+        resources = null
         stats.reset()
         lifecycleOwner.lifecycle.removeObserver(this)
     }
