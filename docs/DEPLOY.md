@@ -74,4 +74,37 @@ Signing uses the keystore in `~/.fastshare/release` (never in the repo). CI read
 
 ### Backups
 
-Back up `~/.fastshare/server/pg` (stop `fastshare-pg` first, or use `pg_dump -h 127.0.0.1 -p 55450`), the blobs directory and, offline, `~/.fastshare/release`.
+The scripts and units live in `deploy/home-server/` and are installed to `~/.fastshare/server/bin` and `~/.config/systemd/user`:
+
+    install -m 700 -D deploy/home-server/pgenv.sh  ~/.fastshare/server/bin/pgenv.sh
+    install -m 700 -D deploy/home-server/backup.sh ~/.fastshare/server/bin/backup.sh
+    install -m 644 deploy/home-server/fastshare-backup.service deploy/home-server/fastshare-backup.timer ~/.config/systemd/user/
+    systemctl --user daemon-reload
+    systemctl --user enable --now fastshare-backup.timer
+
+- `fastshare-backup.timer` runs `backup.sh` every night at 03:30 (`Persistent=true`: a run missed while the PC was off happens at the next boot).
+- `backup.sh` takes a `pg_dump -Fc` of the live database, writes it as `.part`, verifies it with `pg_restore -l`, then renames it to `~/.fastshare/server/backups/fastshare-<UTC time>.dump`. The newest 14 are kept (`FASTSHARE_BACKUP_KEEP`). The directory is 0700.
+- `pgenv.sh` reads the connection from `server.env` into the environment only; nothing prints the password. It refuses ports 5432-5434.
+
+Manual backup and its log:
+
+    systemctl --user start fastshare-backup.service
+    journalctl --user -u fastshare-backup.service -n 5
+
+Restore drill (safe, does not touch the live database): `deploy/home-server/restore_drill.sh` restores the newest dump into a throwaway PostgreSQL on 127.0.0.1:55460, compares the row count of every table with the live database (read-only queries) and removes the throwaway cluster. Last drill, 2026-12-07: every table matched (`MISMATCH=0`), alembic revision `0002`.
+
+Real restore (destructive; only after a confirmed data loss):
+
+    systemctl --user stop fastshare-backend
+    . ~/.fastshare/server/bin/pgenv.sh
+    pg_restore --clean --if-exists --no-owner --no-acl -d "$PGDATABASE" ~/.fastshare/server/backups/fastshare-<time>.dump
+    systemctl --user start fastshare-backend
+    curl https://webblender.tailc97dee.ts.net:8443/readyz
+
+Blobs (`~/.fastshare/server/blobs`) are not in the dump. Every transfer expires on its TTL, so losing blobs only fails transfers that were pending at that moment.
+
+**The dumps sit on the same disk as the database.** They protect against a bad migration or a mistaken delete, not against a disk failure. Copy `~/.fastshare/server/backups` and, offline, `~/.fastshare/release` (the signing key) to another disk regularly.
+
+### Boot order
+
+`deploy/home-server/wait-db.conf` is a drop-in for `fastshare-backend.service` (`~/.config/systemd/user/fastshare-backend.service.d/`): the backend waits up to 60 s for PostgreSQL to accept connections, so the first requests after a power loss do not fail with "the database system is starting up".

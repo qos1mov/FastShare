@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly FastShare database backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+# Runs at the next boot if the PC was off at 03:30.
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

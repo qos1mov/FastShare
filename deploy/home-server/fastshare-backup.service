@@ -1,0 +1,9 @@
+[Unit]
+Description=FastShare database backup (pg_dump)
+After=fastshare-pg.service
+Wants=fastshare-pg.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/.fastshare/server/bin/backup.sh
+Nice=10
