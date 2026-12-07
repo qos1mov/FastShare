@@ -155,7 +155,7 @@ dependencies {
     // MediaPipe Hand Landmarker. 1.2.3 is the newest release with minSdk 24 (1.3.0 needs 28).
     // litertlm-android (LLM runtime, arm64/x86_64 only, ~48 MB native) is not used by
     // HandLandmarker; only ImageEmbedder and InteractiveSegmenter reference it.
-    implementation("com.google.mediapipe:tasks-vision:1.2.3") {
+    implementation("com.google.mediapipe:tasks-vision:1.3.0") {
         exclude(group = "com.google.ai.edge.litertlm", module = "litertlm-android")
     }
 
