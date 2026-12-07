@@ -1,9 +1,46 @@
+# Prod-like local stack. Only the API is published, and only on loopback.
+# Secrets belong in an env file outside the repo: docker compose --env-file ~/fastshare.env up -d
 services:
   api:
     build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      FASTSHARE_PROFILE: prod
+      FASTSHARE_DEBUG: "false"
+      FASTSHARE_DATABASE_URL: postgresql+asyncpg://fastshare:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/fastshare
+      FASTSHARE_REDIS_URL: redis://redis:6379/0
+      FASTSHARE_ALLOW_LOCAL_BLOBS_IN_PROD: "true"
+      FASTSHARE_BLOB_LOCAL_DIR: /data/blobs
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8080:8000"
     volumes:
-      - upload_data:/tmp/fastshare_uploads
+      - blobs:/data
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fastshare
+      POSTGRES_DB: fastshare
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fastshare -d fastshare"]
+      interval: 5s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
 volumes:
-  upload_data:
+  blobs:
+  pgdata:

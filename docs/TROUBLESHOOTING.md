@@ -46,3 +46,11 @@ Another process holds the port. Pick a free one (`ss -ltn`), for example `--port
 ## Gradle build stops without a result
 
 A build started from a shell that exits is killed with it, leaving a log with no `BUILD SUCCESSFUL` or `FAILED` line. Start long builds with `setsid nohup ... < /dev/null &` (see `docs/BUILD.md`), and run one at a time.
+
+## Container exits with "exec /usr/bin/sh: Permission denied"
+
+Seen with rootless podman when the home directory carries a default ACL (for example `other::---`): image layers under `~/.local/share/containers` inherit it, so the image's non-root user (uid 10001) cannot run any binary, while uid 0 can. The image itself is fine. Build and run from storage without that ACL:
+
+    podman --root /tmp/fs-podman-root --runroot /tmp/fs-podman-runroot build --format docker -t fastshare-backend backend
+
+Use `--format docker`: the OCI format drops `HEALTHCHECK`. Docker and podman on a home without such an ACL need nothing extra.
