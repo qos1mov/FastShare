@@ -9,7 +9,7 @@ There is no separate tag-triggered workflow.
 ### Steps
 
 1. Check that every required secret and variable is set, naming each missing one, and fail if any is.
-2. Compute the version: `versionCode = 10000 + github.run_number`, `versionName = 0.1.<run_number>`, tag `v<versionName>`. If the tag already exists on the remote (a rerun), publishing is skipped with a warning and the step summary says so.
+2. Compute the version: `versionCode = 10100 + github.run_number`, `versionName = 0.1.<versionCode - 10000>`, tag `v<versionName>`. If the tag already exists on the remote (a rerun), publishing is skipped with a warning and the step summary says so.
 3. Decode the keystore into `$RUNNER_TEMP`, restore the hand-model cache.
 4. `./gradlew assembleRelease` with the version properties, `-PfastshareRequireProdUrl=true` and the production URL.
 5. Verify: `apksigner verify --print-certs` digest equals `FASTSHARE_RELEASE_CERT_SHA256`; `aapt2 dump badging` shows the computed versionCode and versionName; the APK contains `lib/` ABIs and `assets/hand_landmarker.task`.
@@ -65,3 +65,5 @@ $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs FastShare-0.1.<n
 ```
 
 The SHA-256 digest printed by apksigner must equal the value above.
+
+The +100 offset exists because local test builds already used versionCode 10014-10020 on real phones; Android refuses to install a lower versionCode over a higher one, so every CI release must stay above them.

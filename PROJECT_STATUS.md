@@ -4,7 +4,7 @@ This file exists for session recovery. Detailed status: `docs/PROJECT_STATUS.md`
 
 - Baseline commit: `ce2f8ed`. All later work is local commits on main; nothing is pushed yet (push waits for review approval).
 - Latest commits: 5b273da (docs), 1d11e77 (release tag-collision warning), 393c58e (release job in ci.yml), 53b24da (conditional signing), 705b06b (configurable version and prod URL guard).
-- Release automation decision: the `release` job in ci.yml runs on push to main after all 11 other jobs; versionCode = 10000 + run_number, versionName = 0.1.<run_number>, tag v<versionName>; contents: write at job level only. No tag-triggered workflow.
+- Release automation decision: the `release` job in ci.yml runs on push to main after all 11 other jobs; versionCode = 10100 + run_number, versionName = 0.1.<versionCode - 10000>, tag v<versionName>; contents: write at job level only. No tag-triggered workflow.
 - Signing: keystore only at ~/.fastshare/release on the VPS (0700 dir, 0600 files). Back it up offline; never regenerate it once a release exists. The 4 FASTSHARE_KEY* secrets and the variable FASTSHARE_RELEASE_CERT_SHA256 are set on qos1mov/FastShare.
 - Blocker: repository variable FASTSHARE_PROD_URL is unset (no real host is documented). The release job fails by design until `gh variable set FASTSHARE_PROD_URL -R qos1mov/FastShare --body 'https://<real-host>/'` is run.
 - Measured 2026-12-05 at 5b273da: backend 134 unit + 7 integration, ruff and mypy clean; Android 178 + 9 Robolectric, full Gradle chain GRADLE_EXIT=0; actionlint 1.7.12 clean; repo_validate OK.
