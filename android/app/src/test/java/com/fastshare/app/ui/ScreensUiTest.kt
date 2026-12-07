@@ -20,11 +20,10 @@ import com.fastshare.app.camera.CameraFailure
 import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.core.HandModeSupport
 import com.fastshare.app.core.UnsupportedReason
-import com.fastshare.app.gesture.GestureState
 import com.fastshare.app.ui.gallery.GalleryEmpty
 import com.fastshare.app.ui.gallery.GalleryPermissionDenied
-import com.fastshare.app.ui.handtransfer.HandModeUnavailable
-import com.fastshare.app.ui.handtransfer.HandStatusCard
+import com.fastshare.app.ui.gallery.HandCameraNotice
+import com.fastshare.app.ui.gallery.HandNotice
 import com.fastshare.app.ui.settings.SettingsContent
 import com.fastshare.app.ui.settings.labelRes
 import com.fastshare.app.ui.theme.FastShareTheme
@@ -107,35 +106,6 @@ class ScreensUiTest {
     }
 
     @Test
-    fun handModeUnsupportedShowsReason() {
-        val profile = CapabilityProfile(HandModeSupport.UNSUPPORTED, UnsupportedReason.NO_FRONT_CAMERA)
-        show { HandModeUnavailable(profile) }
-        rule.onNodeWithText(str(profile.labelRes())).assertIsDisplayed()
-        rule.onNodeWithText(str(R.string.hand_unsupported_hint)).assertExists()
-    }
-
-    @Test
-    fun handModeHoldingState() {
-        show {
-            HandStatusCard(
-                running = true,
-                cameraError = false,
-                selectedPhotoId = "photo-1",
-                gestureState = GestureState.HOLDING,
-                capability = CapabilityProfile(HandModeSupport.SUPPORTED, UnsupportedReason.NONE),
-                hasCamera = true,
-                modeActive = true,
-                onGrantCamera = {},
-                onStart = {},
-                onStop = {}
-            )
-        }
-        rule.onNodeWithText(str(R.string.hand_state_holding)).assertIsDisplayed()
-        rule.onNodeWithText(str(R.string.hand_stop)).assertHasClickAction()
-        assertClickablesAtLeast48dp()
-    }
-
-    @Test
     fun mandatoryUpdateHasNoDismissAndBackDoesNotLeave() {
         val gate = gateFor(UpdateStatus.Available(manifest(mandatory = true), required = true, installable = true))
         show {
@@ -209,26 +179,30 @@ class ScreensUiTest {
         assertClickablesAtLeast48dp()
     }
 
+    private val supported = CapabilityProfile(HandModeSupport.SUPPORTED, UnsupportedReason.NONE)
+
     @Test
-    fun handModeCameraBlockedOffersSettings() {
+    fun handCameraUnsupportedShowsReason() {
+        val profile = CapabilityProfile(HandModeSupport.UNSUPPORTED, UnsupportedReason.NO_FRONT_CAMERA)
+        show { HandCameraNotice(HandNotice.UNSUPPORTED, profile, null, {}, {}, {}) }
+        rule.onNodeWithText(str(profile.labelRes())).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.hand_unsupported_hint)).assertExists()
+    }
+
+    @Test
+    fun handCameraAskRequestsThePermission() {
+        var asked = 0
+        show { HandCameraNotice(HandNotice.ASK, supported, null, { asked++ }, {}, {}) }
+        rule.onNodeWithText(str(R.string.hand_grant_camera)).performClick()
+        assertEquals(1, asked)
+        assertClickablesAtLeast48dp()
+    }
+
+    @Test
+    fun handCameraBlockedOffersSettings() {
         var opened = 0
         var asked = 0
-        show {
-            HandStatusCard(
-                running = false,
-                cameraError = false,
-                selectedPhotoId = null,
-                gestureState = GestureState.IDLE,
-                capability = CapabilityProfile(HandModeSupport.SUPPORTED, UnsupportedReason.NONE),
-                hasCamera = false,
-                modeActive = false,
-                onGrantCamera = { asked++ },
-                onStart = {},
-                onStop = {},
-                cameraBlocked = true,
-                onOpenSettings = { opened++ }
-            )
-        }
+        show { HandCameraNotice(HandNotice.BLOCKED, supported, null, { asked++ }, { opened++ }, {}) }
         rule.onNodeWithText(str(R.string.hand_camera_blocked)).assertIsDisplayed()
         rule.onNodeWithText(str(R.string.hand_open_settings)).performClick()
         assertEquals(1, opened)
@@ -237,24 +211,12 @@ class ScreensUiTest {
     }
 
     @Test
-    fun handModeCameraInUseShowsItsOwnMessage() {
-        show {
-            HandStatusCard(
-                running = false,
-                cameraError = true,
-                selectedPhotoId = null,
-                gestureState = GestureState.IDLE,
-                capability = CapabilityProfile(HandModeSupport.SUPPORTED, UnsupportedReason.NONE),
-                hasCamera = true,
-                modeActive = false,
-                onGrantCamera = {},
-                onStart = {},
-                onStop = {},
-                cameraFailure = CameraFailure.IN_USE
-            )
-        }
+    fun handCameraInUseShowsItsOwnMessageAndRetries() {
+        var retried = 0
+        show { HandCameraNotice(HandNotice.FAILURE, supported, CameraFailure.IN_USE, {}, {}, { retried++ }) }
         rule.onNodeWithText(str(R.string.hand_camera_in_use)).assertIsDisplayed()
-        rule.onNodeWithText(str(R.string.action_retry)).assertHasClickAction()
+        rule.onNodeWithText(str(R.string.action_retry)).performClick()
+        assertEquals(1, retried)
         assertClickablesAtLeast48dp()
     }
 }

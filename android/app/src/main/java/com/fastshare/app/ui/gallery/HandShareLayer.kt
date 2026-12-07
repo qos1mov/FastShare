@@ -84,7 +84,8 @@ data class HandShareState(
     val receivedToken: Int = 0,
     val receiverName: String? = null,
     val isSender: Boolean = false,
-    val whoop: WhoopChoreographer? = null
+    val whoop: WhoopChoreographer? = null,
+    val retryCamera: () -> Unit = {}
 ) {
     /** True while the photo rides the hand, so the gallery can draw it travelling. */
     val carrying: Boolean get() = isSender && gestureState.carriesPhoto
@@ -277,6 +278,7 @@ fun rememberHandShare(
     return HandShareState(
         running = running,
         hasCamera = hasCamera,
+        retryCamera = { cameraFailure = null },
         gestureState = gestureState,
         dropStatus = dropStatus,
         dropFailure = dropFailure,

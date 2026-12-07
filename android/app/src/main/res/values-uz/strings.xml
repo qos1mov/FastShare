@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hand_transfer_mode">Qo\'l bilan uzatish</string>
     <string name="gallery">Galereya</string>
     <string name="devices">Qurilmalar</string>
     <string name="settings">Sozlamalar</string>
@@ -41,10 +40,6 @@
     <string name="gallery_already_sending">Bu rasm allaqachon yuborilmoqda</string>
     <string name="gallery_too_large">Bu rasm yuborish uchun juda katta</string>
     <string name="photo_content_description">Rasm %1$s</string>
-    <string name="hand_camera_on">Kamera yoniq</string>
-    <string name="hand_privacy">Kamera kadrlari shu telefonda qayta ishlanadi, hech qachon yuklanmaydi va yozib olinmaydi.</string>
-    <string name="hand_start">Qo\'l bilan uzatishni boshlash</string>
-    <string name="hand_stop">To\'xtatish</string>
     <string name="hand_grant_camera">Kameraga ruxsat berish</string>
     <string name="hand_camera_error">Kamerani ishga tushirib bo\'lmadi.</string>
     <string name="hand_camera_blocked">FastShare uchun kamera ruxsati o\'chirilgan. Uni Sozlamalarda yoqing.</string>
@@ -53,18 +48,8 @@
     <string name="hand_camera_disabled">Bu telefonda kamera bloklangan (qurilma siyosati yoki Bezovta qilmaslik rejimi).</string>
     <string name="hand_camera_missing">Bu telefonda old kamera yo\'q, shuning uchun qo\'l rejimi ishlamaydi. Yuborish uchun Galereyadan foydalaning.</string>
     <string name="hand_camera_model">Qo\'lni kuzatish modeli yuklanmadi. Qayta urinib ko\'ring.</string>
-    <string name="hand_no_photo">Ushlash uchun rasm yo\'q. Galereyada rasmlarga ruxsat bering, keyin qo\'lingizni ko\'rsating.</string>
-    <string name="hand_state_off">Qo\'l bilan uzatish o\'chiq.</string>
-    <string name="hand_state_idle">Qo\'lingizni old kameraga ko\'rsating.</string>
-    <string name="hand_state_hand">Qo\'l ko\'rindi.</string>
-    <string name="hand_state_approaching">Rasm ustida qo\'lingizni yuming.</string>
-    <string name="hand_state_grab">Qo\'lingizni yumiq tuting.</string>
     <string name="hand_state_holding">Rasm qo\'lingizda. Juftlangan telefon tomon suring.</string>
-    <string name="hand_state_near">Qabul qiluvchi yaqinida. Tashlash uchun qo\'lingizni oching.</string>
-    <string name="hand_state_release">Qo\'lingizni ochiq tuting.</string>
-    <string name="hand_state_released">Qo\'yib yuborish aniqlandi. Boshqa telefon rasmni ushlashi uchun bir necha soniya bor.</string>
     <string name="hand_state_cancelled">Bekor qilindi. Hech narsa yuborilmadi.</string>
-    <string name="hand_state_lost">Qo\'l yo\'qoldi. Qo\'lingizni yana ko\'rsating.</string>
     <string name="settings_about">Ilova haqida</string>
     <string name="settings_version_line">Versiya %1$s (yig\'ma %2$d)</string>
     <string name="settings_server_line">Server: %1$s</string>
@@ -95,7 +80,6 @@
     <string name="update_failed_download">Yangilanishni yuklab bo\'lmadi. Qayta urinib ko\'ring.</string>
     <string name="update_failed_rejected">Yuklab olingan yangilanish xavfsizlik tekshiruvidan o\'tmadi va o\'chirildi.</string>
     <string name="hand_unsupported_hint">Galereyadagi Imo-ishorasiz yuborish (zaxira usul) orqali rasmlarni baribir yuborishingiz mumkin.</string>
-    <string name="hand_receive_mode">Qabul qilish rejimi</string>
     <string name="hand_receive_hint">Rasmni ushlash uchun qo\'lingizni kameraga yumib, keyin oching.</string>
     <string name="hand_drop_uploading">Rasm boshqa telefon uchun tayyorlanmoqda.</string>
     <string name="hand_drop_window">Boshqa telefon tomon suring. Unda rasmni ushlash uchun bir necha soniya bor.</string>
@@ -104,10 +88,7 @@
     <string name="hand_drop_nothing">Sizni kutayotgan rasm yo\'q.</string>
     <string name="hand_drop_saved">Nazorat summasi mos kelgach, rasm Pictures/FastShare ga saqlandi.</string>
     <string name="hand_no_receiver">Avval Qurilmalar bo\'limida telefonni juftlang.</string>
-    <string name="hand_receiver_title">Kimga yuborish</string>
-    <string name="hand_choose_receiver">Rasm qaysi juftlangan telefonga borishini tanlang.</string>
     <string name="hand_landing_photo">Qabul qilingan rasm</string>
-    <string name="hand_shelf_title">Ushlash mumkin bo\'lgan rasmlar</string>
     <string name="transfer_error_storage_full">Rasmni saqlash uchun telefonda joy yetarli emas.</string>
     <string name="transfer_error_integrity">Rasm buzilgan holda keldi va saqlanmadi.</string>
     <string name="transfer_error_rate_limited">Hozir uzatishlar juda ko\'p. Biroz kutib, qayta urinib ko\'ring.</string>

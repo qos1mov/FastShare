@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,11 +54,14 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.fastshare.app.R
 import com.fastshare.app.appContainer
+import com.fastshare.app.camera.CameraAccess
+import com.fastshare.app.camera.CameraAccessPolicy
 import com.fastshare.app.device.SessionUnavailableException
 import com.fastshare.app.drop.DropStatusKind
 import com.fastshare.app.gallery.GalleryImage
@@ -121,7 +125,13 @@ fun GalleryScreen() {
     var shownReceipt by remember { mutableIntStateOf(0) }
     val hand = rememberHandShare(picked = pickedImage, enabled = access != PhotoAccess.DENIED)
     val incomingEvent by container.incoming.events.collectAsState()
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var cameraBlocked by rememberSaveable { mutableStateOf(false) }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val rationale = context.findActivityOrNull()?.let {
+            ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
+        } ?: false
+        cameraBlocked = CameraAccessPolicy.resolve(granted, askedBefore = true, showRationale = rationale) == CameraAccess.BLOCKED
+    }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         access = photoAccess(context)
@@ -367,14 +377,16 @@ fun GalleryScreen() {
                     HandFlightOverlay(hand, pickedImage, Modifier.fillMaxSize())
                 }
                 val picked = pickedImage
+                HandCameraNotice(
+                    notice = HandNotices.resolve(container.capability.handModeAvailable, hand.hasCamera, cameraBlocked, hand.cameraFailure),
+                    capability = container.capability,
+                    failure = hand.cameraFailure,
+                    onGrant = { cameraLauncher.launch(Manifest.permission.CAMERA) },
+                    onOpenSettings = { context.openAppSettings() },
+                    onRetry = hand.retryCamera,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin, vertical = 8.dp)
+                )
                 if (picked != null) {
-                    if (!hand.hasCamera) {
-                        PrimaryButton(
-                            text = stringResource(R.string.hand_grant_camera),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin, vertical = 8.dp),
-                            onClick = { cameraLauncher.launch(Manifest.permission.CAMERA) }
-                        )
-                    }
                     SecondaryButton(
                         text = sendLabel,
                         modifier = Modifier.fillMaxWidth().padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp),
@@ -435,7 +447,8 @@ private val RECEIPT_HEIGHT = 220.dp
 /** One line of hand-sharing status, or null when the gallery should show its own hint. */
 @Composable
 private fun handHint(hand: HandShareState): String? {
-    if (hand.cameraFailure != null) return stringResource(R.string.hand_camera_error)
+    // A failed camera is explained by HandCameraNotice with its retry action.
+    if (hand.cameraFailure != null) return null
     return when (hand.dropStatus) {
         DropStatusKind.UPLOADING -> stringResource(R.string.hand_drop_uploading)
         DropStatusKind.WINDOW_OPEN -> stringResource(R.string.hand_drop_window)
