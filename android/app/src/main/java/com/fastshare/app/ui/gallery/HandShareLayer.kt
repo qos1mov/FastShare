@@ -15,6 +15,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -115,14 +117,14 @@ fun rememberHandShare(
     var cameraFailure by remember { mutableStateOf<CameraFailure?>(null) }
     var lastHeld by remember { mutableStateOf<String?>(null) }
     var receivedUri by remember { mutableStateOf<String?>(null) }
-    var receivedToken by remember { mutableStateOf(0) }
+    var receivedToken by remember { mutableIntStateOf(0) }
     var peers by remember { mutableStateOf<List<PeerDevice>>(emptyList()) }
     var foreground by remember { mutableStateOf(true) }
 
     // One photo at a time: with a picked photo this phone sends, without one it receives,
     // and while a paired phone carries a photo here this phone receives even with a pick.
     val carryDeadline by container.incomingCarry.deadline.collectAsState()
-    var carryNow by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
+    var carryNow by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(carryDeadline) {
         carryNow = SystemClock.elapsedRealtime()
         while (carryNow < carryDeadline) {

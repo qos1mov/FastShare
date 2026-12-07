@@ -54,8 +54,8 @@ fun UpdateScreen(
     progress: UpdateProgress,
     onInstall: () -> Unit,
     onDismiss: (() -> Unit)?,
-    notes: String = "",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    notes: String = ""
 ) {
     // This screen replaces the whole app, so it handles the system bar insets itself.
     Box(modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {

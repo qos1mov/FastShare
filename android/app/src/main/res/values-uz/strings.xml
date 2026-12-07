@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hand_transfer_mode">Qo\'l bilan uzatish</string>
-    <string name="nav_hand_mode">Qo\'l bilan uzatish</string>
     <string name="gallery">Galereya</string>
     <string name="devices">Qurilmalar</string>
     <string name="settings">Sozlamalar</string>
@@ -34,7 +33,6 @@
     <string name="gallery_error">Rasmlarni yuklab bo\'lmadi</string>
     <string name="gallery_tap_hint">Rasmni tanlang, keyin qoʻl bilan yuboring</string>
     <string name="gallery_select_photo">Rasmni tanlash</string>
-    <string name="gallery_send_selected">Qoʻl bilan yuborish</string>
     <string name="gallery_choose_receiver">Kimga yuborish</string>
     <string name="gallery_no_receiver">Avval Qurilmalar bo\'limida telefonni juftlang</string>
     <string name="gallery_send_without_gesture">Imo-ishorasiz yuborish (zaxira usul)</string>
@@ -81,8 +79,8 @@
     <string name="update_required_title">Yangilash majburiy</string>
     <string name="update_available_title">Yangi versiya mavjud</string>
     <string name="update_manual_only">Bu yangilanishni ilova ichidan o\'rnatib bo\'lmaydi. Uni FastShare\'ning rasmiy chiqarilish sahifasidan o\'rnating.</string>
-    <string name="update_downloading">Yangilanish yuklab olinmoqda...</string>
-    <string name="update_verifying">Yuklab olingan fayl tekshirilmoqda...</string>
+    <string name="update_downloading">Yangilanish yuklab olinmoqda…</string>
+    <string name="update_verifying">Yuklab olingan fayl tekshirilmoqda…</string>
     <string name="update_awaiting_install">O\'rnatishga tayyor. Tizim oynasida tasdiqlang.</string>
     <string name="update_install">Yangilanishni o\'rnatish</string>
     <string name="update_later">Keyinroq</string>

@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name" translatable="false">FastShare</string>
     <string name="hand_transfer_mode">Hand Transfer Mode</string>
-    <string name="nav_hand_mode">Hand Mode</string>
     <string name="gallery">Gallery</string>
     <string name="devices">Devices</string>
     <string name="settings">Settings</string>
@@ -35,7 +34,6 @@
     <string name="gallery_error">Could not load your photos</string>
     <string name="gallery_tap_hint">Tap a photo to select it, then send it by hand</string>
     <string name="gallery_select_photo">Select photo</string>
-    <string name="gallery_send_selected">Send by hand</string>
     <string name="gallery_choose_receiver">Send to</string>
     <string name="gallery_no_receiver">Pair a phone first on the Devices tab</string>
     <string name="gallery_send_without_gesture">Send without gesture (fallback)</string>
@@ -82,8 +80,8 @@
     <string name="update_required_title">Update required</string>
     <string name="update_available_title">Update available</string>
     <string name="update_manual_only">This update cannot be installed from inside the app. Install it from the official FastShare release page.</string>
-    <string name="update_downloading">Downloading update...</string>
-    <string name="update_verifying">Checking the downloaded file...</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_verifying">Checking the downloaded file…</string>
     <string name="update_awaiting_install">Ready to install. Confirm in the system dialog.</string>
     <string name="update_install">Install update</string>
     <string name="update_later">Later</string>

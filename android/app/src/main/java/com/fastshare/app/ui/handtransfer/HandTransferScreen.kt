@@ -40,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -173,7 +174,7 @@ fun HandTransferScreen(selectedPhotoId: String? = null, capability: CapabilityPr
     var dropFailure by remember { mutableStateOf<TransferFailure?>(null) }
     var lastHeld by remember { mutableStateOf<String?>(null) }
     var landingUri by remember { mutableStateOf<String?>(null) }
-    var landingToken by remember { mutableStateOf(0) }
+    var landingToken by remember { mutableIntStateOf(0) }
     var peers by remember { mutableStateOf<List<PeerDevice>>(emptyList()) }
     var chosenReceiver by rememberSaveable { mutableStateOf<String?>(null) }
 
