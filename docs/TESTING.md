@@ -176,7 +176,7 @@ Measured on nix after the last code change (72674ba). PostgreSQL 55440 and Redis
 | Android lint | 0 errors, 13 warnings (10 GradleDependency, 3 ObsoleteLintCustomCheck) |
 | Release APK | R8 minified, unsigned locally (keystore env vars unset in this run) |
 
-Mutation spot-checks (each file backed up, mutated, restored, compared with cmp, MUTATED count 0):
+Mutation spot-checks (each file backed up, mutated, restored, compared with cmp, no mutation marker left):
 
 | Mutant | Result |
 | --- | --- |
