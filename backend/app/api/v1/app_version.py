@@ -77,7 +77,7 @@ def load_published(release_dir: str) -> Published | None:
     sha = raw.get("sha256")
     cert = raw.get("cert_sha256")
     file = raw.get("file")
-    valid = (
+    if not (
         isinstance(code, int)
         and not isinstance(code, bool)
         and code > 0
@@ -89,12 +89,9 @@ def load_published(release_dir: str) -> Published | None:
         and _HEX64.match(cert) is not None
         and isinstance(file, str)
         and _APK_FILE.match(file) is not None
-    )
-    if not valid:
+    ):
         log.error("latest.json has invalid fields; serving no published release")
         return None
-    assert isinstance(code, int) and isinstance(name, str)
-    assert isinstance(sha, str) and isinstance(cert, str) and isinstance(file, str)
     path = root / file
     if not path.is_file():
         log.error("the APK named in latest.json is missing; serving no published release")
