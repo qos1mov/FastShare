@@ -2,7 +2,6 @@
 <resources>
     <string name="gallery">Galereya</string>
     <string name="devices">Qurilmalar</string>
-    <string name="settings">Sozlamalar</string>
     <string name="media_permission_rationale">Galereyangizni ko\'rsatish va tanlagan rasmlaringizni yuborish uchun rasmlarga ruxsat kerak.</string>
     <string name="no_devices">Hali juftlangan qurilma yo\'q</string>
     <string name="transfer_failed">Uzatish amalga oshmadi</string>
@@ -50,16 +49,6 @@
     <string name="hand_camera_model">Qo\'lni kuzatish modeli yuklanmadi. Qayta urinib ko\'ring.</string>
     <string name="hand_state_holding">Rasm qo\'lingizda. Juftlangan telefon tomon suring.</string>
     <string name="hand_state_cancelled">Bekor qilindi. Hech narsa yuborilmadi.</string>
-    <string name="settings_about">Ilova haqida</string>
-    <string name="settings_version_line">Versiya %1$s (yig\'ma %2$d)</string>
-    <string name="settings_server_line">Server: %1$s</string>
-    <string name="settings_hand_mode">Qo\'l bilan uzatish</string>
-    <string name="settings_updates">Yangilanishlar</string>
-    <string name="settings_check_updates">Yangilanishni tekshirish</string>
-    <string name="settings_privacy">Maxfiylik</string>
-    <string name="settings_privacy_body">Qo\'l bilan uzatish uchun kamera kadrlari shu telefonda qayta ishlanadi va undan tashqariga chiqmaydi. Server faqat siz yuborishni tanlagan rasmlarni juftlangan telefonga yetkazish uchun oladi.</string>
-    <string name="update_up_to_date">Sizda eng so\'nggi versiya o\'rnatilgan.</string>
-    <string name="update_check_failed">Yangilanishni tekshirib bo\'lmadi. Keyinroq qayta urinib ko\'ring.</string>
     <string name="update_version_line">Eng so\'nggi versiya: %1$s</string>
     <string name="update_required_title">Yangilash majburiy</string>
     <string name="update_available_title">Yangi versiya mavjud</string>

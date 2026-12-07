@@ -3,32 +3,21 @@ package com.fastshare.app.ui
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -36,87 +25,78 @@ import androidx.navigation.compose.rememberNavController
 import com.fastshare.app.R
 import com.fastshare.app.ui.devices.DevicesScreen
 import com.fastshare.app.ui.gallery.GalleryScreen
-import com.fastshare.app.ui.settings.SettingsScreen
 import com.fastshare.app.ui.update.UpdateGateHost
 
 sealed class Screen(val route: String, val titleRes: Int) {
     data object Gallery : Screen("gallery", R.string.gallery)
     data object Devices : Screen("devices", R.string.devices)
-    data object Settings : Screen("settings", R.string.settings)
 }
 
 private const val TRANSITION_MS = 120
-private const val NAV_MAX_FONT_SCALE = 1.3f
+
+/** Room kept free at the bottom of each screen so the floating switch never covers a control. */
+internal val NavToggleClearance = 88.dp
+
+/** The screen the floating switch opens: Gallery and Devices swap; anything else opens Devices. */
+fun toggleTarget(currentRoute: String?): Screen = if (currentRoute == Screen.Devices.route) Screen.Gallery else Screen.Devices
 
 @Composable
 fun FastShareAppRoot() {
-    UpdateGateHost { AppScaffold() }
+    UpdateGateHost { AppShell() }
 }
 
+/** No bottom bar and no Settings: the app opens on Gallery and one round button switches screens. */
 @Composable
-private fun AppScaffold() {
+private fun AppShell() {
     val navController = rememberNavController()
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
+    val entry by navController.currentBackStackEntryAsState()
+    val target = toggleTarget(entry?.destination?.route)
 
     Scaffold(
-        bottomBar = {
-            Column {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
-                    val items = listOf(
-                        Screen.Gallery to Icons.Default.GridView,
-                        Screen.Devices to Icons.Default.Devices,
-                        Screen.Settings to Icons.Default.Settings
-                    )
-                    items.forEach { (screen, icon) ->
-                        NavigationBarItem(
-                            icon = { Icon(icon, contentDescription = null) },
-                            label = { NavLabel(stringResource(screen.titleRes)) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
-                            onClick = {
-                                navController.navigate(screen.route) {
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        )
+        floatingActionButton = {
+            NavToggleButton(
+                target = target,
+                onClick = {
+                    if (target == Screen.Gallery) {
+                        // Gallery is the start destination, so going back keeps system back consistent.
+                        if (!navController.popBackStack(Screen.Gallery.route, inclusive = false)) {
+                            navController.navigate(Screen.Gallery.route)
+                        }
+                    } else {
+                        navController.navigate(Screen.Devices.route) { launchSingleTop = true }
                     }
                 }
-            }
+            )
         }
     ) { innerPadding ->
         NavHost(
             navController = navController,
             startDestination = Screen.Gallery.route,
-            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .padding(bottom = NavToggleClearance),
             // A short cross-fade; Compose scales it with the system animator duration setting.
             enterTransition = { fadeIn(tween(TRANSITION_MS)) },
             exitTransition = { fadeOut(tween(TRANSITION_MS)) }
         ) {
             composable(Screen.Gallery.route) { GalleryScreen() }
             composable(Screen.Devices.route) { DevicesScreen() }
-            composable(Screen.Settings.route) { SettingsScreen() }
         }
     }
 }
 
-/**
- * Bottom bar label. The bar has a fixed height and four equal slots, so label scaling stops at
- * [NAV_MAX_FONT_SCALE] to keep words whole; screen content still follows the full system setting.
- */
+/** Round floating switch; it shows the icon and name of the screen it opens. */
 @Composable
-private fun NavLabel(text: String) {
-    val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(NAV_MAX_FONT_SCALE))) {
-        Text(text, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+fun NavToggleButton(target: Screen, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val icon = if (target == Screen.Devices) Icons.Default.Devices else Icons.Default.GridView
+    FloatingActionButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = CircleShape,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary
+    ) {
+        Icon(icon, contentDescription = stringResource(target.titleRes))
     }
 }

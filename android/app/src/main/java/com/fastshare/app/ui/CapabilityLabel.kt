@@ -1,4 +1,4 @@
-package com.fastshare.app.ui.settings
+package com.fastshare.app.ui
 
 import androidx.annotation.StringRes
 import com.fastshare.app.R

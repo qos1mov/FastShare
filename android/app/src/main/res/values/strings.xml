@@ -3,7 +3,6 @@
     <string name="app_name" translatable="false">FastShare</string>
     <string name="gallery">Gallery</string>
     <string name="devices">Devices</string>
-    <string name="settings">Settings</string>
     <string name="media_permission_rationale">Photo access is needed to show your gallery and send the photos you choose.</string>
     <string name="no_devices">No paired devices yet</string>
     <string name="transfer_failed">Transfer failed</string>
@@ -51,16 +50,6 @@
     <string name="hand_camera_model">The hand tracking model could not load. Try again.</string>
     <string name="hand_state_holding">Holding the photo. Move toward the paired phone.</string>
     <string name="hand_state_cancelled">Cancelled. Nothing was sent.</string>
-    <string name="settings_about">About</string>
-    <string name="settings_version_line">Version %1$s (build %2$d)</string>
-    <string name="settings_server_line">Server: %1$s</string>
-    <string name="settings_hand_mode">Hand Transfer Mode</string>
-    <string name="settings_updates">Updates</string>
-    <string name="settings_check_updates">Check for updates</string>
-    <string name="settings_privacy">Privacy</string>
-    <string name="settings_privacy_body">Camera frames for Hand Transfer Mode are processed on this phone and never leave it. The server only receives the photos you choose to send, to deliver them to the paired phone.</string>
-    <string name="update_up_to_date">You have the latest version.</string>
-    <string name="update_check_failed">Could not check for updates. Try again later.</string>
     <string name="update_version_line">Latest version: %1$s</string>
     <string name="update_required_title">Update required</string>
     <string name="update_available_title">Update available</string>

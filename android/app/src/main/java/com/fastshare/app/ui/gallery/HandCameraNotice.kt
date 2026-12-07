@@ -23,7 +23,7 @@ import com.fastshare.app.camera.CameraFailure
 import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.ui.components.PrimaryButton
 import com.fastshare.app.ui.components.SecondaryButton
-import com.fastshare.app.ui.settings.labelRes
+import com.fastshare.app.ui.labelRes
 
 /** What the gallery must tell the user about the camera that hand sharing needs. */
 enum class HandNotice { NONE, UNSUPPORTED, FAILURE, BLOCKED, ASK }

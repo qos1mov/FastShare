@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -27,8 +28,6 @@ import com.fastshare.app.ui.gallery.GalleryPermissionDenied
 import com.fastshare.app.ui.gallery.HandCameraNotice
 import com.fastshare.app.ui.gallery.HandNotice
 import com.fastshare.app.ui.gallery.HandNotices
-import com.fastshare.app.ui.settings.SettingsContent
-import com.fastshare.app.ui.settings.labelRes
 import com.fastshare.app.ui.theme.FastShareTheme
 import com.fastshare.app.ui.update.UpdateGateContent
 import com.fastshare.app.ui.update.UpdateProgress
@@ -148,25 +147,19 @@ class ScreensUiTest {
     }
 
     @Test
-    fun settingsRows() {
-        val profile = CapabilityProfile(HandModeSupport.DEGRADED, UnsupportedReason.NONE)
-        show {
-            SettingsContent(
-                versionName = "0.1.0",
-                versionCode = 1,
-                serverUrl = "https://fastshare.invalid/",
-                capability = profile,
-                checking = false,
-                result = UpdateStatus.UpToDate,
-                onCheckUpdates = {}
-            )
-        }
-        rule.onNodeWithText(str(R.string.settings_about)).assertExists()
-        rule.onNodeWithText(str(R.string.settings_version_line, "0.1.0", 1)).assertExists()
-        rule.onNodeWithText(str(R.string.settings_hand_mode)).assertExists()
-        rule.onNodeWithText(str(profile.labelRes())).assertExists()
-        rule.onNodeWithText(str(R.string.settings_check_updates)).assertHasClickAction()
-        rule.onNodeWithText(str(R.string.update_up_to_date)).assertExists()
+    fun floatingSwitchOnGalleryOpensDevices() {
+        var clicks = 0
+        show { NavToggleButton(target = Screen.Devices, onClick = { clicks++ }) }
+        rule.onNodeWithContentDescription(str(R.string.devices)).assertIsDisplayed().performClick()
+        assertEquals(1, clicks)
+        assertClickablesAtLeast48dp()
+    }
+
+    @Test
+    fun floatingSwitchOnDevicesOpensGallery() {
+        show { NavToggleButton(target = Screen.Gallery, onClick = {}) }
+        rule.onNodeWithContentDescription(str(R.string.gallery)).assertHasClickAction()
+        rule.onNodeWithContentDescription(str(R.string.devices)).assertDoesNotExist()
         assertClickablesAtLeast48dp()
     }
 
