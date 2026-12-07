@@ -114,10 +114,8 @@ class ScreensUiTest {
         show {
             UpdateGateContent(
                 gate = gate,
-                dismissed = false,
                 progress = UpdateProgress.Idle,
                 onInstall = {},
-                onDismiss = {},
                 content = { Text("APP_CONTENT") }
             )
         }
@@ -133,20 +131,19 @@ class ScreensUiTest {
     }
 
     @Test
-    fun optionalUpdateOffersLater() {
+    fun nonMandatoryUpdateAlsoBlocksWithoutLater() {
         val gate = gateFor(UpdateStatus.Available(manifest(mandatory = false), required = false, installable = true))
         show {
             UpdateGateContent(
                 gate = gate,
-                dismissed = false,
                 progress = UpdateProgress.Idle,
                 onInstall = {},
-                onDismiss = {},
                 content = { Text("APP_CONTENT") }
             )
         }
-        rule.onNodeWithText(str(R.string.update_available_title)).assertIsDisplayed()
-        rule.onNodeWithText(str(R.string.update_later)).assertHasClickAction()
+        rule.onNodeWithText(str(R.string.update_required_title)).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.update_later)).assertDoesNotExist()
+        rule.onNodeWithText("APP_CONTENT").assertDoesNotExist()
         assertClickablesAtLeast48dp()
     }
 

@@ -6,9 +6,6 @@ import com.fastshare.app.update.UpdateStatus
 import com.fastshare.app.update.UpdateVerifier
 import java.io.IOException
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,37 +27,47 @@ class UpdateGateTest {
         UpdateDecision.REQUIRED -> UpdateStatus.Available(m, required = true, installable = true)
     }
 
+    private val offline = UpdateStatus.Unreachable(IOException("offline"))
+
     @Test
-    fun mandatoryUpdateBlocksWithNoDismissAction() {
-        val gate = gateFor(statusFor(installed = 5, m = manifest(latest = 6, min = 1, mandatory = true)))
-        assertTrue(gate is UpdateGate.Blocking)
-        assertFalse(gate.dismissible)
-        assertNull(dismissActionFor(gate) {})
+    fun mandatoryUpdateBlocks() {
+        assertTrue(gateFor(statusFor(installed = 5, m = manifest(latest = 6, min = 1, mandatory = true))) is UpdateGate.Blocking)
     }
 
     @Test
-    fun installedBelowMinSupportedBlocksEvenWhenNotMandatory() {
-        val gate = gateFor(statusFor(installed = 2, m = manifest(latest = 6, min = 3, mandatory = false)))
-        assertTrue(gate is UpdateGate.Blocking)
-        assertNull(dismissActionFor(gate) {})
+    fun installedBelowMinSupportedBlocks() {
+        assertTrue(gateFor(statusFor(installed = 2, m = manifest(latest = 6, min = 3, mandatory = false))) is UpdateGate.Blocking)
     }
 
     @Test
-    fun optionalUpdateCanBeDismissed() {
-        val gate = gateFor(statusFor(installed = 5, m = manifest(latest = 6, min = 1, mandatory = false)))
-        assertTrue(gate is UpdateGate.Optional)
-        assertTrue(gate.dismissible)
-        assertNotNull(dismissActionFor(gate) {})
+    fun nonMandatoryNewerReleaseAlsoBlocks() {
+        assertTrue(gateFor(statusFor(installed = 5, m = manifest(latest = 6, min = 1, mandatory = false))) is UpdateGate.Blocking)
     }
 
     @Test
-    fun failedCheckFailsOpen() {
-        assertEquals(UpdateGate.None, gateFor(UpdateStatus.Unreachable(IOException("offline"))))
+    fun failedFirstCheckFailsOpen() {
+        assertEquals(UpdateGate.None, gateFor(offline))
+        assertEquals(UpdateGate.None, nextGate(UpdateGate.None, offline))
     }
 
     @Test
     fun upToDateAndUncheckedDoNotBlock() {
         assertEquals(UpdateGate.None, gateFor(statusFor(installed = 6, m = manifest(latest = 6, min = 1, mandatory = true))))
         assertEquals(UpdateGate.None, gateFor(UpdateStatus.Unknown))
+    }
+
+    @Test
+    fun goingOfflineDoesNotLiftABlock() {
+        val blocked = gateFor(statusFor(installed = 5, m = manifest(latest = 6, min = 6, mandatory = true)))
+        assertEquals(blocked, nextGate(blocked, offline))
+        assertEquals(blocked, nextGate(blocked, UpdateStatus.Unknown))
+    }
+
+    @Test
+    fun laterCheckFollowsTheServer() {
+        val blocked = gateFor(statusFor(installed = 5, m = manifest(latest = 6, min = 6, mandatory = true)))
+        assertEquals(UpdateGate.None, nextGate(blocked, UpdateStatus.UpToDate))
+        val newer = statusFor(installed = 5, m = manifest(latest = 7, min = 7, mandatory = true))
+        assertEquals(gateFor(newer), nextGate(UpdateGate.None, newer))
     }
 }

@@ -78,6 +78,28 @@ class UpdateVerifierTest {
         ).forEach { assertFalse("accepted $it", UpdateVerifier.isAllowedApkUrl(it)) }
     }
 
+    private val own = "https://phones.example.test:8443/"
+
+    @Test fun githubReleaseAssetsHostAccepted() =
+        assertTrue(UpdateVerifier.isAllowedApkUrl("https://release-assets.githubusercontent.com/github-production-release-asset/1/x?sp=r"))
+
+    @Test fun ownApkRouteAccepted() =
+        assertTrue(UpdateVerifier.isAllowedApkUrl("https://phones.example.test:8443/api/v1/app/apk", ownBaseUrl = own))
+
+    @Test fun ownHostOtherwiseRejected() {
+        listOf(
+            "https://phones.example.test:8443/api/v1/devices",
+            "https://phones.example.test/api/v1/app/apk",
+            "https://phones.example.test:9443/api/v1/app/apk",
+            "http://phones.example.test:8443/api/v1/app/apk",
+            "https://u@phones.example.test:8443/api/v1/app/apk",
+            "https://phones.example.test:8443/api/v1/app/apk?x=1",
+            "https://evil.test:8443/api/v1/app/apk",
+            "https://phones.example.test:8443/api/v1/app/../app/apk"
+        ).forEach { assertFalse("accepted $it", UpdateVerifier.isAllowedApkUrl(it, ownBaseUrl = own)) }
+        assertFalse(UpdateVerifier.isAllowedApkUrl("http://127.0.0.1:8000/api/v1/app/apk", ownBaseUrl = "http://127.0.0.1:8000/"))
+    }
+
     @Test fun decisions() {
         assertEquals(UpdateDecision.REQUIRED, UpdateVerifier.decide(1, manifest(latest = 3, min = 2)))
         assertEquals(UpdateDecision.REQUIRED, UpdateVerifier.decide(1, manifest(mandatory = true)))

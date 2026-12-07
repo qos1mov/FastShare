@@ -1,5 +1,6 @@
 package com.fastshare.app.update
 
+import com.fastshare.app.BuildConfig
 import java.net.URI
 
 /** Update metadata from GET /api/v1/app/version. */
@@ -40,7 +41,8 @@ sealed interface VerifyResult {
 object UpdateVerifier {
     private val SHA256 = Regex("^[0-9a-f]{64}$")
     const val RELEASES_PATH = "/qos1mov/FastShare/releases/"
-    val DEFAULT_ALLOWED_HOSTS = setOf("github.com", "objects.githubusercontent.com")
+    const val OWN_APK_PATH = "api/v1/app/apk"
+    val DEFAULT_ALLOWED_HOSTS = setOf("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
 
     fun decide(installedVersionCode: Long, manifest: UpdateManifest): UpdateDecision = when {
         installedVersionCode < manifest.minSupportedVersionCode -> UpdateDecision.REQUIRED
@@ -49,11 +51,20 @@ object UpdateVerifier {
         else -> UpdateDecision.UP_TO_DATE
     }
 
-    fun isAllowedApkUrl(url: String?, allowedHosts: Set<String> = DEFAULT_ALLOWED_HOSTS): Boolean {
+    /**
+     * True for an https URL on the allowlist, or for exactly the APK route of this app's own
+     * API ([ownBaseUrl]: same host and port, path [OWN_APK_PATH], no query).
+     */
+    fun isAllowedApkUrl(
+        url: String?,
+        allowedHosts: Set<String> = DEFAULT_ALLOWED_HOSTS,
+        ownBaseUrl: String? = BuildConfig.API_BASE_URL
+    ): Boolean {
         if (url.isNullOrBlank()) return false
         val uri = runCatching { URI(url) }.getOrNull() ?: return false
         if (uri.scheme != "https") return false
         if (uri.rawUserInfo != null) return false
+        if (isOwnApk(uri, ownBaseUrl)) return true
         if (uri.port != -1 && uri.port != 443) return false
         val host = uri.host?.lowercase() ?: return false
         if (host !in allowedHosts) return false
@@ -62,6 +73,18 @@ object UpdateVerifier {
         if (host == "github.com" && !path.startsWith(RELEASES_PATH)) return false
         return true
     }
+
+    private fun isOwnApk(uri: URI, ownBaseUrl: String?): Boolean {
+        val base = ownBaseUrl?.let { runCatching { URI(it) }.getOrNull() } ?: return false
+        if (base.scheme != "https" || base.rawUserInfo != null) return false
+        val host = base.host?.lowercase() ?: return false
+        if (uri.host?.lowercase() != host) return false
+        if (effectivePort(uri) != effectivePort(base)) return false
+        val basePath = (base.rawPath ?: "").let { if (it.endsWith("/")) it else "$it/" }
+        return uri.rawPath == basePath + OWN_APK_PATH && uri.rawQuery == null && uri.rawFragment == null
+    }
+
+    private fun effectivePort(u: URI): Int = if (u.port == -1) 443 else u.port
 
     fun normalizeDigest(value: String): String = value.replace(":", "").lowercase()
 
