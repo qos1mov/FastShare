@@ -116,3 +116,27 @@ Blobs (`~/.fastshare/server/blobs`) are not in the dump. Every transfer expires 
 ### Boot order
 
 `deploy/home-server/wait-db.conf` is a drop-in for `fastshare-backend.service` (`~/.config/systemd/user/fastshare-backend.service.d/`): the backend waits up to 60 s for PostgreSQL to accept connections, so the first requests after a power loss do not fail with "the database system is starting up".
+
+## Automatic updates (every push to main)
+
+Every push to main runs the CI release job, which publishes a signed GitHub release `v0.1.N`.
+On the home server the user timer `fastshare-release-sync.timer` (every 10 minutes) runs
+`deploy/home-server/release_sync.sh`: it downloads the newest release, checks the APK against its
+`.sha256`, `apksigner`, the expected signing certificate (`~/.fastshare/server/release-cert.sha256`,
+a public hash, not a secret), the package name, the version name and a strictly higher versionCode,
+then moves it into `~/.fastshare/server/releases/` and writes `latest.json` atomically. A failed
+check leaves the published release untouched. The newest three APKs are kept.
+
+With `FASTSHARE_APP_RELEASE_DIR` and `FASTSHARE_PUBLIC_BASE_URL` set in `server.env`, the backend
+serves that release as mandatory from `GET /api/v1/app/version`, and the APK from
+`GET /api/v1/app/apk`. The app checks on every resume and blocks until the update is installed.
+
+    install -m 700 deploy/home-server/release_sync.sh ~/.fastshare/server/bin/release_sync.sh
+    install -m 644 deploy/home-server/fastshare-release-sync.{service,timer} ~/.config/systemd/user/
+    systemctl --user daemon-reload && systemctl --user enable --now fastshare-release-sync.timer
+    systemctl --user start fastshare-release-sync.service     # run once now
+    journalctl --user -u fastshare-release-sync.service -n 20 # what it did
+
+Apps older than the first build with the own-host update allowlist cannot download updates by
+themselves: install that one APK by hand (copy the .apk to the phone and open it). Later releases
+arrive in the app.

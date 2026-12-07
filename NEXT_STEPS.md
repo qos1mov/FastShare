@@ -21,6 +21,7 @@ Resume from the first unchecked item. Every checked box is backed by a commit an
 - [x] Stage 7f: auto-release job in ci.yml on push to main (393c58e), tag-collision warning (1d11e77); actionlint 1.7.12 clean (checksum verified)
 - [x] Stage 8: docs BUILD, RELEASE, PRIVACY, TROUBLESHOOTING; API.md matches the 20 operations in /openapi.json (5b273da); SECURITY, TESTING, DEVICE_COMPATIBILITY, README, ARCHITECTURE updated
 - [x] FASTSHARE_PROD_URL repository variable set; it equals the Funnel URL (checked 2026-12-07)
+- [x] Automatic mandatory updates: release_sync timer on the server, own-host APK route, blocking update screen; no Settings page, no bottom bar, floating Gallery/Devices switch
 - [ ] Back up ~/.fastshare/release offline (user action)
 - [ ] Stage 9: self-review of ce2f8ed..HEAD
 - [ ] Stage 10: final verification, push to origin main, green CI
