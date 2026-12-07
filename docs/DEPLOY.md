@@ -4,7 +4,7 @@
 
 A single-host deployment on the developer PC (`nix`, Arch Linux). Phones reach it over a public HTTPS Funnel URL:
 
-    https://webblender.tailc97dee.ts.net:8443/
+    https://<host>.<tailnet>.ts.net:8443/
 
 The Funnel on port 443 of this node serves a different service (127.0.0.1:5000) and must stay untouched; FastShare uses Funnel port 8443.
 
@@ -57,8 +57,8 @@ Funnel:
 
 ### Health checks
 
-    curl https://webblender.tailc97dee.ts.net:8443/healthz
-    curl https://webblender.tailc97dee.ts.net:8443/readyz   # database, presence, blob_store
+    curl https://<host>.<tailnet>.ts.net:8443/healthz
+    curl https://<host>.<tailnet>.ts.net:8443/readyz   # database, presence, blob_store
 
 `/openapi.json` and `/docs` return 404 under the prod profile by design.
 
@@ -76,7 +76,7 @@ An end-to-end smoke test (register two devices, pair, create, upload, accept, do
 
 The release APK takes the server URL at build time:
 
-    FASTSHARE_PROD_URL=https://webblender.tailc97dee.ts.net:8443/ ./gradlew -PfastshareRequireProdUrl=true assembleRelease
+    FASTSHARE_PROD_URL=https://<host>.<tailnet>.ts.net:8443/ ./gradlew -PfastshareRequireProdUrl=true assembleRelease
 
 Signing uses the keystore in `~/.fastshare/release` (never in the repo). CI reads the URL from the repository variable `FASTSHARE_PROD_URL`.
 
@@ -107,7 +107,7 @@ Real restore (destructive; only after a confirmed data loss):
     . ~/.fastshare/server/bin/pgenv.sh
     pg_restore --clean --if-exists --no-owner --no-acl -d "$PGDATABASE" ~/.fastshare/server/backups/fastshare-<time>.dump
     systemctl --user start fastshare-backend
-    curl https://webblender.tailc97dee.ts.net:8443/readyz
+    curl https://<host>.<tailnet>.ts.net:8443/readyz
 
 Blobs (`~/.fastshare/server/blobs`) are not in the dump. Every transfer expires on its TTL, so losing blobs only fails transfers that were pending at that moment.
 
