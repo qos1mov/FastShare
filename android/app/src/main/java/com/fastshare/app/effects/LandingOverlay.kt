@@ -128,5 +128,5 @@ private fun LandingLayer(
                     )
                 }
             }
-    ) { GlassBacked(tier) { content() } }
+    ) { content() }
 }

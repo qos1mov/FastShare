@@ -8,7 +8,6 @@ import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,7 +28,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -47,6 +45,7 @@ import com.fastshare.app.drop.RealDropPort
 import com.fastshare.app.drop.ReceiverChoice
 import com.fastshare.app.effects.FeelMoment
 import com.fastshare.app.effects.GlassSupport
+import com.fastshare.app.effects.HeldPhotoShape
 import com.fastshare.app.effects.LandingOverlay
 import com.fastshare.app.effects.WhoopChoreographer
 import com.fastshare.app.effects.WhoopOverlay
@@ -376,7 +375,7 @@ private fun reducedMotion(context: Context): Boolean = android.provider.Settings
 /** The photo drawn riding the hand; decorative, because the status text is the accessible signal. */
 @Composable
 private fun HandPhotoThumb(data: Any?, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = HeldPhotoShape
     if (data == null) {
         Box(modifier.fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.primaryContainer))
     } else {
