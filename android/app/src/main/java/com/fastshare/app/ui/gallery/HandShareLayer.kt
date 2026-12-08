@@ -176,7 +176,7 @@ fun rememberHandShare(
             onStatus = { dropStatus = it },
             onFailure = {
                 dropFailure = TransferErrors.classify(it)
-                whoop.onSendFailed(SystemClock.elapsedRealtime())
+                whoop.onSendFailed(SystemClock.uptimeMillis())
                 performFeel(view, FeelMoment.ERROR)
             },
             onPreloadFallback = { android.util.Log.w("FastShare", "preload skipped, held transfer used", it) },

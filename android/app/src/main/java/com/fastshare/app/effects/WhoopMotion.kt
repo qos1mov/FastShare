@@ -135,6 +135,10 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
     private var handTiltY = 0f
     private val samples = ArrayDeque<Sample>()
 
+    /** When the last throw started (-1 when none) and its height, so a late failure can still bring it back. */
+    private var flyStartMs = -1L
+    private var flyFromY = 0f
+
     private data class Sample(val timeMs: Long, val x: Float, val y: Float, val scale: Float)
 
     fun reset() {
@@ -149,6 +153,7 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         handTiltY = 0f
         curScale = 1f
         curPoseRot = 0f
+        flyStartMs = -1L
     }
 
     /**
@@ -200,16 +205,31 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
 
     /**
      * The send failed after the photo had already flown off: it comes back like a boomerang and
-     * lands where it was picked up. Ignored unless a photo is in flight or in the hand.
+     * lands where it was picked up. Also when the throw already ended, if the failure comes within
+     * [BOOMERANG_WINDOW_MS]; later than that it is ignored.
      */
     fun onSendFailed(nowMs: Long) {
-        if (phase == WhoopPhase.IDLE || phase == WhoopPhase.BOOMERANG) return
-        fromX = curX
-        fromY = curY
-        fromScale = curScale
-        fromPoseRot = curPoseRot
+        when {
+            phase == WhoopPhase.BOOMERANG -> return
+            phase != WhoopPhase.IDLE -> {
+                fromX = curX
+                fromY = curY
+                fromScale = curScale
+                fromPoseRot = curPoseRot
+            }
+            // A send usually fails after the throw already left the screen: it comes back from where it ended.
+            flyStartMs >= 0L && nowMs - flyStartMs <= timing.flyMs + BOOMERANG_WINDOW_MS -> {
+                fromX = timing.flyTargetX
+                fromY = flyFromY
+                fromScale = timing.flyEndScale
+                fromPoseRot = 0f
+            }
+            else -> return
+        }
+        flyStartMs = -1L
         phase = WhoopPhase.BOOMERANG
         phaseStartMs = nowMs
+        lastNowMs = nowMs
     }
 
     fun frame(nowMs: Long): WhoopFrame {
@@ -238,6 +258,7 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
     private fun startSnap(nowMs: Long, photoX: Float, photoY: Float) {
         phase = WhoopPhase.SNAP
         phaseStartMs = nowMs
+        flyStartMs = -1L
         lastNowMs = nowMs
         originX = photoX
         originY = photoY
@@ -254,6 +275,8 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
     }
 
     private fun startLeaving(next: WhoopPhase, nowMs: Long) {
+        flyStartMs = if (next == WhoopPhase.FLY) nowMs else -1L
+        flyFromY = curY
         phase = next
         phaseStartMs = nowMs
         fromX = curX
@@ -402,7 +425,7 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         return base.copy(trail = ghosts)
     }
 
-    private companion object {
+    internal companion object {
         const val TILT_PER_SPEED = 12f
         const val STRETCH_PER_SPEED = 0.2f
         const val MAX_CARRY_STRETCH = 0.3f
@@ -416,6 +439,9 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         const val SNAP_SQUASH = 0.9f
         const val BOOMERANG_SPIN_DEG = 28f
         const val BOOMERANG_FADE_START = 0.82f
+
+        /** A failure later than this after the throw ended is only reported, the photo does not come back. */
+        const val BOOMERANG_WINDOW_MS = 3_000L
     }
 }
 
