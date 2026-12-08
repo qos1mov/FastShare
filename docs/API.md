@@ -1,6 +1,6 @@
 # FastShare API (v1)
 
-This file lists every route exposed by `backend/app`. It was checked against the live `/openapi.json` (22 operations) on 2026-12-05. The WebSocket route is not part of OpenAPI and is documented from `backend/app/api/v1/ws.py`.
+This file lists every route exposed by `backend/app`. It was checked against the live `/openapi.json` (23 operations) on 2026-12-05. The WebSocket route is not part of OpenAPI and is documented from `backend/app/api/v1/ws.py`.
 
 Base URL: `https://<host>/` (release builds take it from `FASTSHARE_PROD_URL`; debug builds use `fastshareLocalUrl`, default `http://127.0.0.1:8000/`, reached from an emulator or USB phone with `adb reverse tcp:8000 tcp:8000`).
 
@@ -40,9 +40,10 @@ With `FASTSHARE_APP_RELEASE_DIR` and an https `FASTSHARE_PUBLIC_BASE_URL` set, t
 | POST | `/api/v1/devices/me/heartbeat` | auth | none | `HeartbeatResponse`: `online` |
 | POST | `/api/v1/devices/me/rotate` | auth | none | `TokenResponse` (the old token stops working) |
 | POST | `/api/v1/devices/me/revoke` | auth | none | 204 |
+| PUT | `/api/v1/devices/me/public-key` | auth | `PublicKeyRequest`: `public_key` (Tink HPKE public keyset, base64url, 16-1024 chars) | 204; 409 when a different key is already published (the first key wins) |
 | POST | `/api/v1/devices/pairing/code` | auth | none | 201 `PairingCodeResponse`: `code`, `expires_at` |
 | POST | `/api/v1/devices/pairing/claim` | auth | `PairingClaimRequest`: `code` | `PairingClaimResponse`: `peer_device_id` |
-| GET | `/api/v1/devices` | auth | query `limit` (1-200, default 100), `after` (last `device_id` of the previous page); ordered by `device_id` | list of `PeerDevice`: `device_id`, `name`, `platform`, `online` (paired devices only) |
+| GET | `/api/v1/devices` | auth | query `limit` (1-200, default 100), `after` (last `device_id` of the previous page); ordered by `device_id` | list of `PeerDevice`: `device_id`, `name`, `platform`, `online`, `public_key` (null until published; paired devices only) |
 
 ## Transfers
 

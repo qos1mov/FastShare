@@ -48,6 +48,7 @@ devices_t = sa.Table(
     sa.Column("app_version", sa.String(32), nullable=False),
     sa.Column("created_at", TZ, nullable=False),
     sa.Column("revoked", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.Column("public_key", sa.String(1024), nullable=True),
 )
 
 tokens_t = sa.Table(
@@ -143,6 +144,7 @@ class PgDeviceRepo:
                     app_version=device.app_version,
                     created_at=device.created_at,
                     revoked=device.revoked,
+                    public_key=device.public_key,
                 )
             )
 
@@ -154,6 +156,21 @@ class PgDeviceRepo:
     async def revoke(self, device_id: str) -> None:
         async with self._engine.begin() as conn:
             await conn.execute(devices_t.update().where(devices_t.c.device_id == device_id).values(revoked=True))
+
+    async def set_public_key(self, device_id: str, public_key: str) -> bool:
+        """One conditional UPDATE: the first key wins, the same key again is a no-op."""
+        stmt = (
+            devices_t.update()
+            .where(
+                devices_t.c.device_id == device_id,
+                sa.or_(devices_t.c.public_key.is_(None), devices_t.c.public_key == public_key),
+            )
+            .values(public_key=public_key)
+            .returning(devices_t.c.device_id)
+        )
+        async with self._engine.begin() as conn:
+            row = (await conn.execute(stmt)).first()
+        return row is not None
 
 
 class PgTokenRepo:

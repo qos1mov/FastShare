@@ -50,6 +50,13 @@ class PeerDevice(BaseModel):
     name: str
     platform: str
     online: bool
+    # Pinned by peers on first sight; null until the device publishes one.
+    public_key: str | None = None
+
+
+class PublicKeyRequest(BaseModel):
+    # Tink HPKE (X25519) public keyset, base64url without padding, generated on the device.
+    public_key: str = Field(min_length=16, max_length=1024, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 async def _issue_token(container: ContainerDep, device_id: str) -> TokenResponse:
@@ -101,6 +108,19 @@ async def revoke(auth: AuthDep, container: ContainerDep) -> Response:
 async def heartbeat(auth: AuthDep, container: ContainerDep) -> HeartbeatResponse:
     await container.presence.touch(auth.device_id, container.settings.presence_ttl_seconds)
     return HeartbeatResponse(online=True)
+
+
+@router.put(
+    "/me/public-key",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={409: {"description": "A different public key is already published"}},
+)
+async def publish_public_key(body: PublicKeyRequest, auth: AuthDep, container: ContainerDep) -> Response:
+    """Publishes the device key used to wrap preload content keys. The first key wins, so a
+    stolen token cannot swap the key that peers have pinned; a new key needs a new device."""
+    if not await container.devices.set_public_key(auth.device_id, body.public_key):
+        raise HTTPException(status.HTTP_409_CONFLICT, "a different public key is already published")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/pairing/code", response_model=PairingCodeResponse, status_code=status.HTTP_201_CREATED)
@@ -157,6 +177,7 @@ async def list_paired_devices(
                 name=peer.name,
                 platform=peer.platform,
                 online=await container.presence.is_online(peer.device_id),
+                public_key=peer.public_key,
             )
         )
     return result

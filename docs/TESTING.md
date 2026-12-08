@@ -203,3 +203,17 @@ Measured on nix. Baseline before this work at a53b6f1: backend 241 unit + 7 inte
 | Mutant: HPKE context ignored on wrap and unwrap | killed (aKeyWrappedForOnePreloadOrDeviceDoesNotOpenAnother) |
 
 Each mutant ran on a backed-up file restored by a trap; cmp equal afterwards and zero mutation markers left.
+
+## Hand Mode preload: device public keys (2026-12-08)
+
+Measured on nix after the last change of this step.
+
+| Check | Result |
+| --- | --- |
+| Backend ruff format / ruff check / mypy app / bandit | clean |
+| Backend pytest unit | 246 passed, 7 deselected (+5 test_device_keys) |
+| Alembic upgrade head, downgrade -1, upgrade head (0003) | exit 0 |
+| Backend pytest -m integration | 9 passed (+2 test_integration_device_keys) |
+| Contract fixture device_list.json | only `public_key: null` added; Android network.* and drop.* tests 76 passed, 0 failures/skips |
+| Mutant: memory repo lets a second key replace the first | killed (test_a_different_key_cannot_replace_the_first, 204 == 409) |
+| Mutant: PostgreSQL UPDATE without the first-key condition | killed (test_pg_public_key_first_wins); a first attempt selected no test and was not counted |

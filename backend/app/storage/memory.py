@@ -45,6 +45,15 @@ class MemoryDeviceRepo:
             if device_id in self._items:
                 self._items[device_id].revoked = True
 
+    async def set_public_key(self, device_id: str, public_key: str) -> bool:
+        """First key wins; publishing the same key again is allowed, a different one is not."""
+        async with self._lock:
+            item = self._items.get(device_id)
+            if item is None or item.public_key not in (None, public_key):
+                return False
+            item.public_key = public_key
+            return True
+
 
 class MemoryTokenRepo:
     def __init__(self) -> None:

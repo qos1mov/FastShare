@@ -21,7 +21,14 @@ data class PairingClaimRequest(val code: String)
 
 data class PairingClaimResponse(@Json(name = "peer_device_id") val peerDeviceId: String)
 
-data class PeerDevice(@Json(name = "device_id") val deviceId: String, val name: String, val platform: String, val online: Boolean)
+data class PeerDevice(
+    @Json(name = "device_id") val deviceId: String,
+    val name: String,
+    val platform: String,
+    val online: Boolean,
+    // Tink HPKE public keyset (base64url) the peer published; null until it has one.
+    @Json(name = "public_key") val publicKey: String? = null
+)
 
 data class CreateTransferRequest(
     @Json(name = "target_device_id") val targetDeviceId: String,

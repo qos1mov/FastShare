@@ -22,6 +22,8 @@ class Device:
     app_version: str
     created_at: datetime
     revoked: bool = False
+    # Tink HPKE public keyset (base64url), generated on the device; null until published.
+    public_key: str | None = None
 
 
 @dataclass
@@ -81,6 +83,7 @@ class DeviceRepo(Protocol):
     async def add(self, device: Device) -> None: ...
     async def get(self, device_id: str) -> Device | None: ...
     async def revoke(self, device_id: str) -> None: ...
+    async def set_public_key(self, device_id: str, public_key: str) -> bool: ...
 
 
 class TokenRepo(Protocol):
