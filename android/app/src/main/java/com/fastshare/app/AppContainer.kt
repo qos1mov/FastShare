@@ -11,11 +11,24 @@ import com.fastshare.app.device.PrefsSessionStorage
 import com.fastshare.app.drop.IncomingCarry
 import com.fastshare.app.gallery.GalleryImage
 import com.fastshare.app.gallery.GalleryRepository
+import com.fastshare.app.lan.AndroidLanIdentity
+import com.fastshare.app.lan.LanIdentity
+import com.fastshare.app.lan.LanPartClient
+import com.fastshare.app.lan.LanPartProtocol
+import com.fastshare.app.lan.LanPartServer
+import com.fastshare.app.lan.LanPath
+import com.fastshare.app.lan.LanPeers
+import com.fastshare.app.lan.LanPublisher
+import com.fastshare.app.lan.LanServedParts
+import com.fastshare.app.lan.NsdLanDiscovery
+import com.fastshare.app.lan.RacingPartSource
 import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.NetworkModule
 import com.fastshare.app.network.OfferSocket
 import com.fastshare.app.network.PreloadResultRequest
 import com.fastshare.app.network.PublicKeyRequest
+import com.fastshare.app.network.TlsPinRequest
+import com.fastshare.app.network.WsServerFrame
 import com.fastshare.app.preload.PreloadCache
 import com.fastshare.app.preload.PreloadInbox
 import com.fastshare.app.preload.PreloadReceiver
@@ -26,6 +39,7 @@ import com.fastshare.app.transfer.TransferRepository
 import com.fastshare.app.update.UpdateChecker
 import com.fastshare.app.update.UpdateFlow
 import java.io.File
+import java.io.InputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +47,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /**
@@ -80,11 +98,36 @@ class AppContainer(context: Context) {
         appScope,
         onResync = { incoming.resync() },
         onIncoming = { _, windowMs -> incomingCarry.mark(windowMs) },
-        onPreload = { preloadInbox.onFrame(it) }
+        onPreload = { frame ->
+            lanFrame(frame)
+            preloadInbox.onFrame(frame)
+        }
     )
 
     /** Hidden ciphertext cache: app-private, never backed up, never in MediaStore. */
     val preloadCache: PreloadCache = PreloadCache(File(appContext.noBackupFilesDir, "preload"))
+
+    /** Direct Wi-Fi path: pinned mTLS between paired phones, raced against the relay. */
+    val lanPeers: LanPeers = LanPeers()
+    val lanServed: LanServedParts = LanServedParts(preloadCache)
+    private val lanIdentity: LanIdentity by lazy { AndroidLanIdentity.loadOrCreate(appContext) }
+    private val lanClient: LanPartClient by lazy { LanPartClient(lanIdentity) }
+    val lanPath: LanPath = LanPath(lanPeers) { peer, pin, id, part -> lanClient.open(peer.address, peer.port, pin, id, part) }
+    private val lanPublisher = LanPublisher({ lanIdentity }) { pin -> session.withSession { api.publishTlsPin(TlsPinRequest(pin)) } }
+    private val lanDiscovery: NsdLanDiscovery by lazy { NsdLanDiscovery(appContext, lanPeers, lanPath::isPaired, ::logLan) }
+    private val lanMutex = Mutex()
+    private var lanServer: LanPartServer? = null
+    private val racingParts = RacingPartSource(
+        lan = lanPath::fetch,
+        relay = { id, part -> runBlocking { session.withSession { api.downloadPreloadPart(id, part.cacheName) } }.byteStream() },
+        onLanOutcome = { id, used, error ->
+            if (used) {
+                android.util.Log.i("FastShare", "preload $id part came over Wi-Fi")
+            } else if (error != null) {
+                android.util.Log.d("FastShare", "preload $id used the relay", error)
+            }
+        }
+    )
 
     /** This device's HPKE keyset (Android Keystore); only the public half is published. */
     val deviceKeys: DeviceKeys = DeviceKeys(
@@ -107,7 +150,7 @@ class AppContainer(context: Context) {
             cache = preloadCache,
             media = MediaStorePendingWriter(appContext.contentResolver, File(appContext.cacheDir, "incoming")),
             port = SuspendPreloadPort(
-                open = { id, part -> session.withSession { api.downloadPreloadPart(id, part) }.byteStream() },
+                open = { id, part -> openPart(id, part) },
                 claimCall = { id ->
                     val c = session.withSession { api.claimPreload(id) }
                     PreloadReceiver.Claimed(c.sourceDeviceId, c.wrappedKey)
@@ -148,6 +191,75 @@ class AppContainer(context: Context) {
             } catch (e: Exception) {
                 preloadReady.value = false
                 android.util.Log.w("FastShare", "public key not published, retried on next start", e)
+            }
+        }
+    }
+
+    /** A preload part from the LAN or the relay, whichever opens first; unknown parts use the relay. */
+    private suspend fun openPart(id: String, part: String): InputStream {
+        val wire = LanPartProtocol.Part.entries.firstOrNull { it.cacheName == part }
+            ?: return session.withSession { api.downloadPreloadPart(id, part) }.byteStream()
+        return withContext(Dispatchers.IO) { racingParts.open(id, wire) }
+    }
+
+    private fun lanFrame(frame: WsServerFrame) {
+        val id = frame.preloadId ?: return
+        when (frame.type) {
+            "preload_offer" -> frame.sourceDeviceId?.let { lanPath.onOffer(id, it) }
+            "preload_discard" -> lanPath.onDiscard(id)
+        }
+    }
+
+    private fun logLan(e: Throwable) {
+        android.util.Log.w("FastShare", "direct Wi-Fi path unavailable, relay used", e)
+    }
+
+    /**
+     * Foreground start of the direct path: refresh paired pins, publish this device's pin once, then
+     * serve and advertise. Every failure is logged and leaves the relay as the only path.
+     */
+    fun startLan() {
+        appScope.launch {
+            lanMutex.withLock {
+                try {
+                    val devices = session.withSession { api.pairedDevices() }
+                    lanPath.updatePins(devices.associate { it.deviceId to it.tlsPin })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logLan(e)
+                }
+                try {
+                    if (!lanPath.enabled) {
+                        when (val r = lanPublisher.publishPin()) {
+                            is LanPublisher.LanPublication.Published -> lanPath.enabled = true
+                            is LanPublisher.LanPublication.Refused -> logLan(r.error)
+                            is LanPublisher.LanPublication.Unknown -> logLan(r.error)
+                        }
+                    }
+                    val myId = session.deviceId
+                    if (!lanPath.enabled || myId == null) return@withLock
+                    val server = lanServer ?: LanPartServer(lanIdentity, lanPath::trustedPins, lanServed::open, ::logLan)
+                    lanServer = server
+                    lanDiscovery.advertise(myId, server.start())
+                    lanDiscovery.discover()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logLan(e)
+                }
+            }
+        }
+    }
+
+    /** Foreground stop: no advertisement, no discovery and no listening socket in the background. */
+    fun stopLan() {
+        appScope.launch {
+            lanMutex.withLock {
+                val server = lanServer ?: return@withLock
+                lanServer = null
+                runCatching { lanDiscovery.stop() }.onFailure(::logLan)
+                runCatching { server.close() }.onFailure(::logLan)
             }
         }
     }

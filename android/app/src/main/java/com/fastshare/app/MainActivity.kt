@@ -37,11 +37,13 @@ class MainActivity : ComponentActivity() {
         appContainer.preparePreload()
         appContainer.preloadJanitor.start()
         appContainer.offerSocket.start()
+        appContainer.startLan()
     }
 
     override fun onStop() {
         appContainer.preloadJanitor.stop()
         appContainer.offerSocket.stop()
+        appContainer.stopLan()
         super.onStop()
     }
 }

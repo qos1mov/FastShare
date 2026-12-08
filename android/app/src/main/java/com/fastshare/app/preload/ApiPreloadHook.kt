@@ -2,6 +2,7 @@ package com.fastshare.app.preload
 
 import com.fastshare.app.device.DeviceSession
 import com.fastshare.app.drop.PreloadHook
+import com.fastshare.app.lan.LanServedParts
 import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.PeerDevice
 import com.fastshare.app.network.PreloadCreateRequest
@@ -26,7 +27,9 @@ object PreloadPeers {
 }
 
 /** [PreloadSender.Port] over the API. Called on an IO thread by [ApiPreloadHook]. */
-class ApiPreloadSenderPort(private val api: FastShareApi, private val session: DeviceSession) : PreloadSender.Port {
+/** [served], when given, keeps the uploaded ciphertext so paired peers can fetch it over Wi-Fi. */
+class ApiPreloadSenderPort(private val api: FastShareApi, private val session: DeviceSession, private val served: LanServedParts? = null) :
+    PreloadSender.Port {
     override fun create(request: PreloadCreateRequest): List<String> =
         runBlocking { session.withSession { api.createPreload(request) } }.recipients
 
@@ -36,7 +39,10 @@ class ApiPreloadSenderPort(private val api: FastShareApi, private val session: D
 
             override fun contentLength(): Long = size
 
-            override fun writeTo(sink: BufferedSink) = body(sink.outputStream())
+            override fun writeTo(sink: BufferedSink) {
+                val out = sink.outputStream()
+                if (served == null) body(out) else served.tee(preloadId, part, out, body)
+            }
         }
         runBlocking { session.withSession { api.uploadPreloadPart(preloadId, part, content) } }
     }

@@ -188,12 +188,15 @@ fun rememberHandShare(
     val currentPeers = rememberUpdatedState(peers)
     val preloadHook = remember {
         ApiPreloadHook(
-            sender = PreloadSender(ApiPreloadSenderPort(container.api, container.session)),
+            sender = PreloadSender(ApiPreloadSenderPort(container.api, container.session, container.lanServed)),
             photo = { id ->
                 currentPicked.value?.takeIf { it.id.toString() == id }?.let { PreviewEncoder.photoOf(context.contentResolver, it) }
             },
             peers = { currentPeers.value },
-            discardCall = { id -> container.session.withSession { container.api.discardPreload(id) } }
+            discardCall = { id ->
+                container.preloadCache.discard(id)
+                container.session.withSession { container.api.discardPreload(id) }
+            }
         )
     }
     SideEffect { session.preloadHook = preloadHook }
@@ -202,6 +205,7 @@ fun rememberHandShare(
         if (!available) return@LaunchedEffect
         peers = try {
             container.session.withSession { container.api.pairedDevices() }
+                .also { list -> container.lanPath.updatePins(list.associate { it.deviceId to it.tlsPin }) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
