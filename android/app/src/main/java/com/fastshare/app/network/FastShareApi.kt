@@ -79,6 +79,10 @@ interface FastShareApi {
     @PUT("api/v1/devices/me/public-key")
     suspend fun publishPublicKey(@Body body: PublicKeyRequest)
 
+    /** First pin wins on the server: the same pin again answers 204, a different one 409. */
+    @PUT("api/v1/devices/me/tls-pin")
+    suspend fun publishTlsPin(@Body body: TlsPinRequest)
+
     @POST("api/v1/preloads")
     suspend fun createPreload(@Body body: PreloadCreateRequest): PreloadCreated
 

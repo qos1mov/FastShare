@@ -105,6 +105,9 @@ data class WsServerFrame(
 /** Body of PUT /api/v1/devices/me/public-key. Base64url WITHOUT padding: the server rejects '='. */
 data class PublicKeyRequest(@Json(name = "public_key") val publicKey: String)
 
+/** Body of PUT /api/v1/devices/me/tls-pin: SHA-256 (lowercase hex) of this device LAN certificate. */
+data class TlsPinRequest(@Json(name = "tls_pin") val tlsPin: String)
+
 /** Body of POST /api/v1/preloads: one HPKE-sealed key bundle per recipient device id. */
 data class PreloadCreateRequest(
     // 32 lowercase hex chosen by the source: the key wrap context binds it before the server sees it.

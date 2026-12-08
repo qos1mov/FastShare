@@ -18,6 +18,7 @@ import com.fastshare.app.network.PreloadResultRequest
 import com.fastshare.app.network.PublicKeyRequest
 import com.fastshare.app.network.RegisterRequest
 import com.fastshare.app.network.ReleaseResponse
+import com.fastshare.app.network.TlsPinRequest
 import com.fastshare.app.network.TokenResponse
 import com.fastshare.app.network.TransferView
 import okhttp3.RequestBody
@@ -69,6 +70,8 @@ object UnsupportedApi : FastShareApi {
     override suspend fun appVersion(): AppVersionInfo = fail("appVersion")
 
     override suspend fun publishPublicKey(body: PublicKeyRequest) = fail("publishPublicKey")
+
+    override suspend fun publishTlsPin(body: TlsPinRequest) = fail("publishTlsPin")
 
     override suspend fun createPreload(body: PreloadCreateRequest): PreloadCreated = fail("createPreload")
 
