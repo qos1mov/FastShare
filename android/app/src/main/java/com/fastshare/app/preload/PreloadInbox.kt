@@ -32,6 +32,9 @@ class PreloadInbox(
         when (frame.type) {
             "preload_offer" -> {
                 val mime = frame.mimeType ?: return
+                // A repeated offer (socket replay) must not start a second pull that rewrites a
+                // finished copy; the entry is dropped only by discard and ids are never reused.
+                if (pulls.containsKey(id)) return
                 pulls[id] = scope.launch {
                     try {
                         sink().onOffer(id, mime)

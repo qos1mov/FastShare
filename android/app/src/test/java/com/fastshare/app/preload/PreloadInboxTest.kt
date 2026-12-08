@@ -97,4 +97,12 @@ class PreloadInboxTest {
     private companion object {
         const val SETTLE_MS = 200L
     }
+
+    @Test fun duplicateOfferStartsOnePull() {
+        val sink = Sink()
+        val inbox = PreloadInbox(scope, { sink }, { _, e -> throw e })
+        inbox.onFrame(frame("preload_offer"))
+        inbox.onFrame(frame("preload_offer"))
+        assertEquals(listOf("offer:p1:image/jpeg"), sink.calls)
+    }
 }
