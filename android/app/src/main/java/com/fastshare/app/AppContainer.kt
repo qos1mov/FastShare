@@ -3,6 +3,8 @@ package com.fastshare.app
 import android.content.Context
 import com.fastshare.app.core.AndroidDeviceFacts
 import com.fastshare.app.core.CapabilityProfile
+import com.fastshare.app.device.AndroidDeviceKeyset
+import com.fastshare.app.device.DeviceKeys
 import com.fastshare.app.device.DeviceSession
 import com.fastshare.app.device.KeystoreCryptoStore
 import com.fastshare.app.device.PrefsSessionStorage
@@ -12,16 +14,25 @@ import com.fastshare.app.gallery.GalleryRepository
 import com.fastshare.app.network.FastShareApi
 import com.fastshare.app.network.NetworkModule
 import com.fastshare.app.network.OfferSocket
+import com.fastshare.app.network.PreloadResultRequest
+import com.fastshare.app.network.PublicKeyRequest
+import com.fastshare.app.preload.PreloadCache
+import com.fastshare.app.preload.PreloadInbox
+import com.fastshare.app.preload.PreloadReceiver
+import com.fastshare.app.preload.SuspendPreloadPort
 import com.fastshare.app.transfer.IncomingReceiver
 import com.fastshare.app.transfer.MediaStorePendingWriter
 import com.fastshare.app.transfer.TransferRepository
 import com.fastshare.app.update.UpdateChecker
 import com.fastshare.app.update.UpdateFlow
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 /**
@@ -68,8 +79,70 @@ class AppContainer(context: Context) {
         session,
         appScope,
         onResync = { incoming.resync() },
-        onIncoming = { _, windowMs -> incomingCarry.mark(windowMs) }
+        onIncoming = { _, windowMs -> incomingCarry.mark(windowMs) },
+        onPreload = { preloadInbox.onFrame(it) }
     )
+
+    /** Hidden ciphertext cache: app-private, never backed up, never in MediaStore. */
+    val preloadCache: PreloadCache = PreloadCache(File(appContext.noBackupFilesDir, "preload"))
+
+    /** This device's HPKE keyset (Android Keystore); only the public half is published. */
+    val deviceKeys: DeviceKeys = DeviceKeys(
+        loadOrCreate = { AndroidDeviceKeyset.loadOrCreate(appContext) },
+        publish = { key -> session.withSession { api.publishPublicKey(PublicKeyRequest(key)) } }
+    )
+
+    /** True once this run published its public key; senders can only seal to published keys. */
+    val preloadReady: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    private val startPurged = AtomicBoolean(false)
+
+    /**
+     * Built on the first preload frame. Frames only arrive on an authenticated socket,
+     * so the device id exists; if not, the error reaches PreloadInbox.onFailure.
+     */
+    val preloadReceiver: PreloadReceiver by lazy {
+        PreloadReceiver(
+            myDeviceId = checkNotNull(session.deviceId) { "preload frame before registration" },
+            keyset = deviceKeys.keyset,
+            cache = preloadCache,
+            media = MediaStorePendingWriter(appContext.contentResolver, File(appContext.cacheDir, "incoming")),
+            port = SuspendPreloadPort(
+                open = { id, part -> session.withSession { api.downloadPreloadPart(id, part) }.byteStream() },
+                claimCall = { id ->
+                    val c = session.withSession { api.claimPreload(id) }
+                    PreloadReceiver.Claimed(c.sourceDeviceId, c.wrappedKey)
+                },
+                report = { id, saved -> session.withSession { api.reportPreloadResult(id, PreloadResultRequest(saved)) } }
+            )
+        )
+    }
+
+    /** Turns preload frames into cache work; a failed pull wipes whatever it wrote. */
+    val preloadInbox: PreloadInbox = PreloadInbox(
+        appScope,
+        sink = { preloadReceiver },
+        onFailure = { id, _ -> preloadCache.discard(id) }
+    )
+
+    /**
+     * Called on every foreground start. The first call wipes copies left by an earlier
+     * process; each call publishes the public key until one succeeds (the server answers
+     * 204 for the same key, 409 if another key is pinned, which keeps preloadReady false).
+     */
+    fun preparePreload() {
+        appScope.launch {
+            if (startPurged.compareAndSet(false, true)) preloadCache.purgeAll()
+            if (preloadReady.value) return@launch
+            try {
+                deviceKeys.publishPublicKey()
+                preloadReady.value = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                preloadReady.value = false
+            }
+        }
+    }
 
     val gallery: GalleryRepository = GalleryRepository(appContext)
 

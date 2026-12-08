@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
     // re-reads waiting offers on every connect, so nothing sent meanwhile is lost.
     override fun onStart() {
         super.onStart()
+        appContainer.preparePreload()
         appContainer.offerSocket.start()
     }
 
