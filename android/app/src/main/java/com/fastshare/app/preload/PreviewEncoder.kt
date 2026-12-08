@@ -4,9 +4,9 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
+import androidx.exifinterface.media.ExifInterface
 import com.fastshare.app.gallery.GalleryImage
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException

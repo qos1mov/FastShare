@@ -41,3 +41,9 @@
 # MediaPipe Graph logs through Flogger, whose StackBasedCallerFinder looks up
 # com.google.common.flogger.FluentLogger by name; renaming it crashes Hand Mode at start.
 -keep class com.google.common.flogger.** { *; }
+
+# Tink's X-Wing HPKE path (XWingHpkeConscryptDecrypt) references android.crypto.hpke.Hpke and
+# Message, platform classes newer than compileSdk 36. FastShare never uses X-Wing: KeyWrap
+# seals with X25519 + HKDF-SHA256 + AES-256-GCM. Only these two classes, as R8 reported.
+-dontwarn android.crypto.hpke.Hpke
+-dontwarn android.crypto.hpke.Message

@@ -174,6 +174,8 @@ dependencies {
 
     // Preload encryption: HPKE key wrapping for one receiver (Apache-2.0).
     implementation("com.google.crypto.tink:tink-android:1.24.0")
+    // Preview orientation (EXIF read only; the preview itself is written without EXIF).
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
 
     // Testing
     testImplementation("junit:junit:4.13.2")
