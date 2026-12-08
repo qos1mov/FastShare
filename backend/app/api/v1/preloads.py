@@ -10,7 +10,6 @@ expire after preload_ttl_seconds.
 
 from __future__ import annotations
 
-import uuid
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
@@ -23,7 +22,7 @@ from app.api.v1.transfers import _per_device_limit
 from app.container import Container
 from app.deps import AuthDep, ContainerDep
 from app.relay import RelayFull
-from app.storage.base import NotFound, Preload, PreloadState
+from app.storage.base import AlreadyExists, NotFound, Preload, PreloadState
 
 router = APIRouter(prefix="/api/v1/preloads", tags=["preloads"], dependencies=[Depends(_per_device_limit)])
 
@@ -32,6 +31,8 @@ WrappedKey = Annotated[str, Field(min_length=16, max_length=2048, pattern=r"^[A-
 
 
 class PreloadCreate(BaseModel):
+    # Chosen by the source: the key wrap context binds this id, so it must exist before sealing.
+    preload_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     mime_type: str = Field(pattern=r"^image/[a-z0-9.+-]{1,40}$")
     preview_size: int = Field(gt=0)
     full_size: int = Field(gt=0)
@@ -98,7 +99,7 @@ async def create_preload(
             raise HTTPException(status.HTTP_409_CONFLICT, "recipient has no public key")
     now = container.now()
     p = Preload(
-        preload_id=uuid.uuid4().hex,
+        preload_id=body.preload_id,
         source_device_id=auth.device_id,
         mime_type=body.mime_type,
         preview_size=body.preview_size,
@@ -109,7 +110,10 @@ async def create_preload(
         wrapped_keys=dict(body.wrapped_keys),
         recipients=sorted(body.wrapped_keys),
     )
-    await container.preloads.add(p)
+    try:
+        await container.preloads.add(p)
+    except AlreadyExists as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, "preload id already used") from e
     recipients = list(p.recipients)
     for device_id in recipients:
         await _send(

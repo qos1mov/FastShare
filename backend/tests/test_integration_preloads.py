@@ -12,7 +12,7 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from app.storage.base import NotFound, Preload, PreloadState
+from app.storage.base import AlreadyExists, NotFound, Preload, PreloadState
 from app.storage.infra import PgPreloadRepo, metadata, preloads_t
 
 pytestmark = pytest.mark.integration
@@ -148,3 +148,17 @@ async def test_pg_update_waits_for_a_claim_held_by_another_worker(engine: AsyncE
     assert stored is not None
     assert stored.claimed_by == "x"
     assert list(stored.wrapped_keys) == ["x"]
+
+
+async def test_pg_duplicate_id_is_refused_and_never_overwrites(engine: AsyncEngine) -> None:
+    repo = PgPreloadRepo(engine)
+    first = _preload(["b"])
+    await repo.add(first)
+    clash = _preload(["evil"])
+    clash.preload_id = first.preload_id
+    with pytest.raises(AlreadyExists):
+        await repo.add(clash)
+    stored = await repo.get(first.preload_id)
+    assert stored is not None
+    assert stored.recipients == ["b"]
+    assert stored.wrapped_keys == {"b": "sealed-for-b"}

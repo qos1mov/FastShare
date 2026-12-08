@@ -29,6 +29,7 @@ from app.domain.transfer_state import TransferState
 from app.ratelimit import TokenBucketLimiter
 from app.relay import Relay
 from app.storage.base import (
+    AlreadyExists,
     Device,
     DownloadGrant,
     NotFound,
@@ -471,8 +472,11 @@ class PgPreloadRepo:
         self._engine = engine
 
     async def add(self, preload: Preload) -> None:
-        async with self._engine.begin() as conn:
-            await conn.execute(preloads_t.insert().values(**_preload_values(preload)))
+        try:
+            async with self._engine.begin() as conn:
+                await conn.execute(preloads_t.insert().values(**_preload_values(preload)))
+        except sa.exc.IntegrityError as e:
+            raise AlreadyExists(preload.preload_id) from e
 
     async def get(self, preload_id: str) -> Preload | None:
         async with self._engine.connect() as conn:

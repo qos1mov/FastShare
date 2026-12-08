@@ -16,6 +16,7 @@ from pathlib import Path
 
 from app.domain.transfer_state import TransferState
 from app.storage.base import (
+    AlreadyExists,
     Device,
     DownloadGrant,
     NotFound,
@@ -112,6 +113,8 @@ class MemoryPreloadRepo:
 
     async def add(self, preload: Preload) -> None:
         async with self._lock:
+            if preload.preload_id in self._items:
+                raise AlreadyExists(preload.preload_id)
             self._items[preload.preload_id] = copy.deepcopy(preload)
 
     async def get(self, preload_id: str) -> Preload | None:

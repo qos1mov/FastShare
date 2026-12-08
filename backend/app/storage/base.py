@@ -161,5 +161,9 @@ class BlobStore(Protocol):
     async def ping(self) -> bool: ...
 
 
+class AlreadyExists(Exception):
+    """A record with this id exists already; it is never overwritten."""
+
+
 class NotFound(Exception):
     pass

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 from typing import Any
 
 import pytest
@@ -31,6 +32,7 @@ def team(client: TestClient, register: Any, pair: Any) -> dict[str, DeviceHandle
 
 def _create(client: TestClient, t: dict[str, DeviceHandle], ids: tuple[str, ...] = ("b", "c")) -> str:
     body = {
+        "preload_id": uuid.uuid4().hex,
         "mime_type": "image/jpeg",
         "preview_size": 4,
         "full_size": 6,
@@ -56,7 +58,7 @@ def test_unpaired_or_keyless_recipient_refused(
     client: TestClient, team: dict[str, DeviceHandle], register: Any, pair: Any
 ) -> None:
     a = team["a"]
-    body = {"mime_type": "image/jpeg", "preview_size": 4, "full_size": 6}
+    body = {"preload_id": uuid.uuid4().hex, "mime_type": "image/jpeg", "preview_size": 4, "full_size": 6}
     r = client.post(BASE, headers=a.headers, json={**body, "wrapped_keys": {team["x"].device_id: WRAP["b"]}})
     assert r.status_code == 404
     nokey = register("N")
@@ -139,3 +141,19 @@ def test_ttl_purge_forgets_preload(
     assert asyncio.run(purge_preloads(container)) == 1
     assert container.relay.used_bytes == 0
     assert asyncio.run(container.preloads.get(pid)) is None
+
+
+def test_source_chosen_id_is_validated_and_never_reused(client: TestClient, team: dict[str, DeviceHandle]) -> None:
+    pid = _create(client, team)
+    body = {
+        "preload_id": pid,
+        "mime_type": "image/jpeg",
+        "preview_size": 4,
+        "full_size": 6,
+        "wrapped_keys": {team["b"].device_id: WRAP["b"]},
+    }
+    r = client.post(BASE, headers=team["a"].headers, json=body)
+    assert r.status_code == 409, r.text
+    for bad in ("NOT-HEX", pid.upper(), pid[:31], "../" + pid[:29]):
+        r = client.post(BASE, headers=team["a"].headers, json={**body, "preload_id": bad})
+        assert r.status_code == 422, (bad, r.text)
