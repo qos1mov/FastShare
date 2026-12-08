@@ -37,8 +37,23 @@ interface PreloadHook {
     suspend fun discard(preloadId: String)
 }
 
+/** What a palm-open did with the hidden preload cache. */
+sealed interface PreloadDrop {
+    data class Saved(val location: String) : PreloadDrop
+
+    /** The key was released and verification or saving failed: boomerang, never another path. */
+    data class Failed(val error: Throwable) : PreloadDrop
+
+    /** Nothing was claimed (no complete preload, offline, lost race): the held transfer may run. */
+    data class Fallback(val reason: Throwable?) : PreloadDrop
+}
+
+fun interface ReceiverPreload {
+    suspend fun drop(): PreloadDrop
+}
+
 sealed interface DropEvent {
-    enum class Stage { CREATE, HAND_LEFT, CANCEL, RELEASE }
+    enum class Stage { CREATE, HAND_LEFT, CANCEL, RELEASE, PRELOAD }
 
     data class Holding(val photoId: String) : DropEvent
 
@@ -47,6 +62,9 @@ sealed interface DropEvent {
     data class Received(val transferId: String) : DropEvent
 
     data object NothingToReceive : DropEvent
+
+    /** A preloaded photo was decrypted, SHA-256 verified and published. */
+    data class PreloadSaved(val location: String) : DropEvent
 
     data class Cancelled(val transferId: String?) : DropEvent
 
@@ -180,10 +198,30 @@ class SourceDropCoordinator(
 class ReceiverDropCoordinator(private val scope: CoroutineScope, private val port: DropPort, private val emit: (DropEvent) -> Unit) {
     private var inFlight: Job? = null
 
+    /** Tried first on every release gesture; null keeps the held-transfer path only. */
+    @Volatile
+    var preload: ReceiverPreload? = null
+
+    /** Why a preload was skipped for the held transfer. */
+    var onPreloadFallback: (Throwable) -> Unit = {}
+
     fun onReleaseGesture() {
         if (inFlight?.isActive == true) return
         inFlight = scope.launch {
             try {
+                when (val r = preload?.drop()) {
+                    is PreloadDrop.Saved -> {
+                        emit(DropEvent.PreloadSaved(r.location))
+                        return@launch
+                    }
+                    // The key was released: another path could save a second or wrong copy.
+                    is PreloadDrop.Failed -> {
+                        emit(DropEvent.Failed(DropEvent.Stage.PRELOAD, r.error))
+                        return@launch
+                    }
+                    is PreloadDrop.Fallback -> r.reason?.let(onPreloadFallback)
+                    null -> Unit
+                }
                 val id = port.release()
                 emit(if (id != null) DropEvent.Received(id) else DropEvent.NothingToReceive)
             } catch (e: CancellationException) {

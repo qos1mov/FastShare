@@ -38,5 +38,6 @@ object DropStatus {
         DropEvent.NothingToReceive -> DropStatusKind.NOTHING_TO_RECEIVE
         is DropEvent.Cancelled -> DropStatusKind.CANCELLED
         is DropEvent.Failed -> DropStatusKind.FAILED
+        is DropEvent.PreloadSaved -> DropStatusKind.SAVED
     }
 }

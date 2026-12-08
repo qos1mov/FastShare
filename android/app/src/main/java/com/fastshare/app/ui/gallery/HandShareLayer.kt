@@ -169,6 +169,7 @@ fun rememberHandShare(
             save = { container.transfers.receiveReleased(it) },
             onStatus = { dropStatus = it },
             onFailure = { dropFailure = TransferErrors.classify(it) },
+            onPreloadFallback = { android.util.Log.w("FastShare", "preload skipped, held transfer used", it) },
             onHaptic = { performHaptic(view, it) },
             onSaved = { uri ->
                 receivedUri = uri
@@ -178,7 +179,10 @@ fun rememberHandShare(
     }
 
     val receiverId = ReceiverChoice.resolve(peers, null)
-    SideEffect { session.receiverId = receiverId }
+    SideEffect {
+        session.receiverId = receiverId
+        session.receiverPreload = container.receiverPreload
+    }
 
     val currentPicked = rememberUpdatedState(picked)
     val currentPeers = rememberUpdatedState(peers)

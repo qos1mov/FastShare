@@ -118,6 +118,10 @@ class AppContainer(context: Context) {
     }
 
     /** Turns preload frames into cache work; a failed pull wipes whatever it wrote. */
+    /** Palm-open path tried before the held transfer. */
+    val receiverPreload: com.fastshare.app.drop.ReceiverPreload =
+        com.fastshare.app.preload.CachedReceiverPreload(preloadCache, { preloadReceiver })
+
     val preloadInbox: PreloadInbox = PreloadInbox(
         appScope,
         sink = { preloadReceiver },

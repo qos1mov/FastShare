@@ -26,7 +26,9 @@ class HandDropSession(
     private val onStatus: (DropStatusKind) -> Unit,
     private val onHaptic: (HapticCue) -> Unit,
     private val onSaved: (String) -> Unit,
-    private val onFailure: (Throwable) -> Unit = {}
+    private val onFailure: (Throwable) -> Unit = {},
+    /** A preload was skipped or failed while the held transfer still runs; never dropped. */
+    private val onPreloadFallback: (Throwable) -> Unit = onFailure
 ) {
     /** The paired phone the photo is bound to; null until the Devices list has one. */
     @Volatile
@@ -35,6 +37,10 @@ class HandDropSession(
     /** Grab-time encrypted preload; null keeps the held transfer only (also the fallback). */
     @Volatile
     var preloadHook: PreloadHook? = null
+
+    /** Receiver side: the hidden preload cache tried before the held transfer. */
+    @Volatile
+    var receiverPreload: ReceiverPreload? = null
 
     private var source: SourceDropCoordinator? = null
     private var sourceFor: String? = null
@@ -70,7 +76,10 @@ class HandDropSession(
 
     /** Receiver: feed every observation; the release call fires once per closed-then-open gesture. */
     fun onReceiverObservation(obs: HandObservation) {
-        if (detector.onFrame(obs.timestampMs, HandPoseMapper.poseOf(obs))) receiver.onReleaseGesture()
+        if (!detector.onFrame(obs.timestampMs, HandPoseMapper.poseOf(obs))) return
+        receiver.preload = receiverPreload
+        receiver.onPreloadFallback = onPreloadFallback
+        receiver.onReleaseGesture()
     }
 
     /** Mode switched off or screen left: withdraw a held transfer that nobody claimed. */
@@ -91,12 +100,14 @@ class HandDropSession(
             sourceFor = id
         }
         source?.preload = preloadHook
+        source?.onPreloadFailure = onPreloadFallback
         return source
     }
 
     private fun onEvent(event: DropEvent) {
         onStatus(DropStatus.of(event))
         if (event is DropEvent.Failed) onFailure(event.error)
+        if (event is DropEvent.PreloadSaved) onSaved(event.location)
         if (event !is DropEvent.Received) return
         val claim = takeClaim(event.transferId) ?: return
         saves += scope.launch {
