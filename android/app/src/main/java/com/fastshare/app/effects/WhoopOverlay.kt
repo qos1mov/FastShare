@@ -103,7 +103,7 @@ private fun PhotoLayer(
                 cameraDistance = CAMERA_DISTANCE * density
                 this.alpha = alpha.coerceIn(0f, 1f)
             }
-    ) { content() }
+    ) { GlassBacked(tier) { content() } }
 }
 
 /** Perspective depth for the palm tilt, in multiples of the density (keeps the tilt gentle). */

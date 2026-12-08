@@ -5,6 +5,7 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -39,7 +40,9 @@ private const val GLASS_AGSL = """
 """
 
 /**
- * Draws [GlassTier]'s look behind the photo and a shadow under it.
+ * Shadow under the held photo on every tier. The glass itself is [GlassBacked]: a RenderEffect on a
+ * layer only changes that layer's own pixels, so it must never sit on the photo, or the photo itself
+ * would be blurred or warped. The tiers of [GlassBacked]:
  *
  * - [GlassTier.AGSL] refracts the background with a RuntimeShader (Android 13+).
  * - [GlassTier.BLUR] blurs it with RenderEffect.createBlurEffect (Android 12).
@@ -48,26 +51,47 @@ private const val GLASS_AGSL = """
  * Every tier keeps a shadow, so the photo reads as lifted even with no effect at all.
  */
 @Composable
-fun Modifier.glassSurface(tier: GlassTier, shape: Shape = RectangleShape, strength: Float = 1f): Modifier {
+fun Modifier.glassSurface(tier: GlassTier, shape: Shape = RectangleShape): Modifier {
     val shadow = GlassSupport.shadowDp(tier).dp
+    return this.shadow(elevation = shadow, shape = shape, clip = false)
+}
+
+/**
+ * The glass pane: a slightly larger copy of [content] behind it, refracted (AGSL, 13+) or blurred
+ * (12), while [content] itself is drawn on top untouched. [GlassTier.PLAIN] draws [content] only.
+ */
+@Composable
+fun GlassBacked(tier: GlassTier, strength: Float = 1f, content: @Composable () -> Unit) {
     val blur = GlassSupport.blurRadiusDp(tier)
     val shader = remember(tier) {
-        if (tier == GlassTier.AGSL && Build.VERSION.SDK_INT >= GlassSupport.MIN_SDK_AGSL) {
-            runtimeShaderOrNull()
-        } else {
-            null
-        }
+        if (tier == GlassTier.AGSL && Build.VERSION.SDK_INT >= GlassSupport.MIN_SDK_AGSL) runtimeShaderOrNull() else null
     }
-    val base = this.shadow(elevation = shadow, shape = shape, clip = false)
-    // The SDK_INT comparisons are spelled out so lint can prove each effect is only called
-    // on a version that has it; a non-null shader already implies 33+, but lint cannot see that.
-    return when {
-        shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-            base.agslGlass(shader, strength)
-        blur > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> base.blurGlass(blur)
-        else -> base
+    // The SDK_INT comparisons are spelled out so lint can prove each effect is only called on a version that has it.
+    val pane: Modifier? = when {
+        shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> Modifier.agslGlass(shader, strength)
+        blur > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> Modifier.blurGlass(blur)
+        else -> null
+    }
+    Box {
+        if (pane != null) {
+            val backing = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    scaleX = PANE_SCALE
+                    scaleY = PANE_SCALE
+                    alpha = PANE_ALPHA
+                }
+                .then(pane)
+            Box(backing) {
+                content()
+            }
+        }
+        content()
     }
 }
+
+private const val PANE_SCALE = 1.1f
+private const val PANE_ALPHA = 0.75f
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun runtimeShaderOrNull(): RuntimeShader? = runCatching { RuntimeShader(GLASS_AGSL) }.getOrNull()
