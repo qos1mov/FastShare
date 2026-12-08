@@ -3,6 +3,7 @@ package com.fastshare.app.ui.gallery
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import com.fastshare.app.drop.DropStatusKind
 import com.fastshare.app.drop.HandDropSession
 import com.fastshare.app.drop.RealDropPort
 import com.fastshare.app.drop.ReceiverChoice
+import com.fastshare.app.effects.GlassSupport
 import com.fastshare.app.effects.LandingOverlay
 import com.fastshare.app.effects.WhoopChoreographer
 import com.fastshare.app.effects.WhoopOverlay
@@ -338,7 +340,8 @@ fun HandArrivalOverlay(state: HandShareState, modifier: Modifier = Modifier) {
     LandingOverlay(
         token = token,
         reducedMotion = reducedMotion(context),
-        modifier = modifier.fillMaxSize()
+        modifier = modifier.fillMaxSize(),
+        tier = GlassSupport.tierFor(Build.VERSION.SDK_INT, context.appContainer.capability.useCpuDelegate)
     ) {
         HandPhotoThumb(state.receivedUri?.toUri())
     }
@@ -349,7 +352,9 @@ fun HandArrivalOverlay(state: HandShareState, modifier: Modifier = Modifier) {
 fun HandFlightOverlay(state: HandShareState, photo: GalleryImage?, modifier: Modifier = Modifier) {
     val choreographer = state.whoop
     if (!state.running || !state.isSender || choreographer == null) return
-    WhoopOverlay(choreographer, running = true, modifier = modifier.fillMaxSize()) {
+    val context = LocalContext.current
+    val tier = GlassSupport.tierFor(Build.VERSION.SDK_INT, context.appContainer.capability.useCpuDelegate)
+    WhoopOverlay(choreographer, running = true, modifier = modifier.fillMaxSize(), tier = tier) {
         HandPhotoThumb(photo?.uri)
     }
 }

@@ -35,6 +35,7 @@ fun WhoopOverlay(
     running: Boolean,
     modifier: Modifier = Modifier,
     photoSize: Dp = 96.dp,
+    tier: GlassTier = GlassTier.PLAIN,
     content: @Composable () -> Unit
 ) {
     var frame by remember { mutableStateOf(WhoopFrame.HIDDEN) }
@@ -54,7 +55,7 @@ fun WhoopOverlay(
         val current = frame
         if (current.visible) {
             current.trail.forEach { g ->
-                PhotoLayer(g.x, g.y, g.scale, 1f, 1f, 0f, 0f, 0f, g.alpha, w, h, sizePx, photoSize, content)
+                PhotoLayer(g.x, g.y, g.scale, 1f, 1f, 0f, 0f, 0f, g.alpha, w, h, sizePx, photoSize, GlassTier.PLAIN, content)
             }
             val rad = current.directionDeg * PI.toFloat() / 180f
             val extra = current.stretch - 1f
@@ -64,7 +65,7 @@ fun WhoopOverlay(
             PhotoLayer(
                 current.x, current.y, 1f, sx, sy,
                 current.rotationDeg, current.rotationXDeg, current.rotationYDeg,
-                current.alpha, w, h, sizePx, photoSize, content
+                current.alpha, w, h, sizePx, photoSize, tier, content
             )
         }
     }
@@ -85,12 +86,14 @@ private fun PhotoLayer(
     h: Float,
     sizePx: Float,
     size: Dp,
+    tier: GlassTier,
     content: @Composable () -> Unit
 ) {
     Box(
         Modifier
             .offset { IntOffset((x * w - sizePx / 2f).roundToInt(), (y * h - sizePx / 2f).roundToInt()) }
             .size(size)
+            .glassSurface(tier)
             .graphicsLayer {
                 this.scaleX = scaleX * ghostScale
                 this.scaleY = scaleY * ghostScale

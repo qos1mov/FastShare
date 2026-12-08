@@ -40,6 +40,7 @@ fun LandingOverlay(
     modifier: Modifier = Modifier,
     photoSize: Dp = 160.dp,
     onImpact: () -> Unit = {},
+    tier: GlassTier = GlassTier.PLAIN,
     content: @Composable () -> Unit
 ) {
     val frame = remember { mutableStateOf<LandingFrame?>(null) }
@@ -75,8 +76,8 @@ fun LandingOverlay(
         val h = constraints.maxHeight.toFloat()
         val sizePx = with(LocalDensity.current) { photoSize.toPx() }
         if (token != 0) {
-            for (i in 0 until GHOST_LAYERS) LandingLayer(frame, i, w, h, sizePx, photoSize, ring, content)
-            LandingLayer(frame, -1, w, h, sizePx, photoSize, ring, content)
+            for (i in 0 until GHOST_LAYERS) LandingLayer(frame, i, w, h, sizePx, photoSize, ring, GlassTier.PLAIN, content)
+            LandingLayer(frame, -1, w, h, sizePx, photoSize, ring, tier, content)
         }
     }
 }
@@ -90,6 +91,7 @@ private fun LandingLayer(
     sizePx: Float,
     size: Dp,
     ringColor: Color,
+    tier: GlassTier,
     content: @Composable () -> Unit
 ) {
     Box(
@@ -106,6 +108,7 @@ private fun LandingLayer(
                 }
             }
             .size(size)
+            .glassSurface(tier)
             .graphicsLayer {
                 val f = frame.value
                 val g = if (f != null && index >= 0) f.trail.getOrNull(index) else null
