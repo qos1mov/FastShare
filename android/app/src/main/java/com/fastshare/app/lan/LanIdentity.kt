@@ -1,11 +1,13 @@
 package com.fastshare.app.lan
 
-import java.security.KeyStore
+import java.net.Socket
+import java.security.Principal
 import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
-import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLEngine
+import javax.net.ssl.X509ExtendedKeyManager
 
 /**
  * This device's LAN TLS identity: one self-signed certificate whose SHA-256 is the pin peers see in
@@ -13,28 +15,58 @@ import javax.net.ssl.SSLContext
  *
  * Both roles use mTLS, so the same identity serves and dials. [sslContext] builds a context that
  * presents this certificate and trusts only what [trust] accepts (a published pin).
+ *
+ * The key object is handed to TLS as it is ([keyManager]). An Android Keystore key cannot be
+ * exported (getEncoded() is null), so copying it into an in-memory PKCS12 store fails on a real
+ * phone; the key manager never touches the key material, the TLS provider signs with the key itself.
  */
 class LanIdentity(val privateKey: PrivateKey, val certificate: X509Certificate) {
     /** The value published with PUT /api/v1/devices/me/tls-pin. */
     val pin: String by lazy { LanPin.of(certificate) }
 
-    fun sslContext(trust: PinnedTrustManager): SSLContext {
-        val store = KeyStore.getInstance("PKCS12").apply {
-            load(null, null)
-            setKeyEntry(ALIAS, privateKey, EMPTY_PASSWORD, arrayOf(certificate))
-        }
-        val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
-        kmf.init(store, EMPTY_PASSWORD)
-        return SSLContext.getInstance(PROTOCOL).apply { init(kmf.keyManagers, arrayOf(trust), SecureRandom()) }
-    }
+    val keyManager: X509ExtendedKeyManager = FixedKeyManager(privateKey, certificate)
+
+    fun sslContext(trust: PinnedTrustManager): SSLContext =
+        SSLContext.getInstance(PROTOCOL).apply { init(arrayOf(keyManager), arrayOf(trust), SecureRandom()) }
 
     companion object {
         const val ALIAS = "fastshare_lan"
         const val PROTOCOL = "TLSv1.2"
-
-        /** In-memory PKCS12 only; the key material itself lives in the Android Keystore. */
-        private val EMPTY_PASSWORD = CharArray(0)
     }
+}
+
+/** One key, one certificate, one alias; offered only for the key's own algorithm. */
+private class FixedKeyManager(private val key: PrivateKey, private val cert: X509Certificate) : X509ExtendedKeyManager() {
+    private val alias = LanIdentity.ALIAS
+
+    // JSSE asks for "EC", Conscrypt may ask for "EC_EC"; both mean an EC certificate.
+    private fun matches(keyType: String?): Boolean = keyType == null ||
+        keyType.equals(key.algorithm, ignoreCase = true) ||
+        (key.algorithm.equals("EC", ignoreCase = true) && keyType.startsWith("EC", ignoreCase = true))
+
+    private fun anyMatch(keyTypes: Array<out String>?): Boolean = keyTypes == null || keyTypes.any { matches(it) }
+
+    override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? =
+        if (matches(keyType)) arrayOf(alias) else null
+
+    override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?): String? =
+        alias.takeIf { anyMatch(keyType) }
+
+    override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? =
+        if (matches(keyType)) arrayOf(alias) else null
+
+    override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: Socket?): String? =
+        alias.takeIf { matches(keyType) }
+
+    override fun chooseEngineClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, engine: SSLEngine?): String? =
+        alias.takeIf { anyMatch(keyType) }
+
+    override fun chooseEngineServerAlias(keyType: String?, issuers: Array<out Principal>?, engine: SSLEngine?): String? =
+        alias.takeIf { matches(keyType) }
+
+    override fun getCertificateChain(alias: String?): Array<X509Certificate>? = if (alias == this.alias) arrayOf(cert) else null
+
+    override fun getPrivateKey(alias: String?): PrivateKey? = if (alias == this.alias) key else null
 }
 
 /**

@@ -50,7 +50,8 @@ object AndroidLanIdentity {
         val end = start + VALIDITY_YEARS * 365L * 24 * 60 * 60 * 1000
         val builder = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
             .setAlgorithmParameterSpec(java.security.spec.ECGenParameterSpec("secp256r1"))
-            .setDigests(KeyProperties.DIGEST_SHA256)
+            // TLS signs a digest the provider computed already (NONEwithECDSA in Conscrypt), so NONE is allowed too.
+            .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256)
             // The subject carries no device name, no user data and no network address.
             .setCertificateSubject(X500Principal("CN=FastShare LAN"))
             .setCertificateSerialNumber(BigInteger.valueOf(start))

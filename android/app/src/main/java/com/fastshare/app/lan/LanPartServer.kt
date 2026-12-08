@@ -6,8 +6,9 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLServerSocket
@@ -52,7 +53,8 @@ class LanPartServer(
             server.soTimeout = soTimeoutMs
             socket = server
             port = server.localPort
-            pool = Executors.newFixedThreadPool(workers)
+            // Bounded queue: a LAN flood is closed at accept instead of piling up sockets and memory.
+            pool = ThreadPoolExecutor(workers, workers, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(QUEUE))
             acceptor = Thread({ acceptLoop(server) }, "fastshare-lan").apply {
                 isDaemon = true
                 start()
@@ -140,6 +142,7 @@ class LanPartServer(
 
     private companion object {
         const val BACKLOG = 8
+        const val QUEUE = 8
         const val DEFAULT_WORKERS = 2
         const val DEFAULT_TIMEOUT_MS = 4_000
         const val BUFFER_BYTES = 64 * 1024
