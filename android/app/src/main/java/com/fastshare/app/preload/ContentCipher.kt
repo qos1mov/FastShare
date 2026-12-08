@@ -35,6 +35,18 @@ object ContentCipher {
     /** A fresh random content key; one per grab, never reused. */
     fun newKey(random: SecureRandom = SecureRandom()): ByteArray = ByteArray(KEY_BYTES).also { random.nextBytes(it) }
 
+    /**
+     * Exact ciphertext length [encrypt] produces for [plainBytes] of plaintext: the header, the
+     * plaintext and one tag per chunk. An empty input is still one (final) chunk. The server relays
+     * exactly this many bytes, so the source declares it before the upload starts.
+     */
+    fun sealedSize(plainBytes: Long, chunkBytes: Int = DEFAULT_CHUNK_BYTES): Long {
+        require(plainBytes >= 0) { "negative size" }
+        require(chunkBytes in 1..MAX_CHUNK_BYTES) { "bad chunk size" }
+        val chunks = if (plainBytes == 0L) 1L else (plainBytes + chunkBytes - 1) / chunkBytes
+        return HEADER_BYTES + plainBytes + chunks * TAG_BYTES
+    }
+
     /** Encrypts [input] into [output]; returns the number of ciphertext bytes written. */
     fun encrypt(
         key: ByteArray,

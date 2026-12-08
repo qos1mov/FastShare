@@ -105,6 +105,8 @@ data class PublicKeyRequest(@Json(name = "public_key") val publicKey: String)
 
 /** Body of POST /api/v1/preloads: one HPKE-sealed key bundle per recipient device id. */
 data class PreloadCreateRequest(
+    // 32 lowercase hex chosen by the source: the key wrap context binds it before the server sees it.
+    @Json(name = "preload_id") val preloadId: String,
     @Json(name = "mime_type") val mimeType: String,
     @Json(name = "preview_size") val previewSize: Long,
     @Json(name = "full_size") val fullSize: Long,

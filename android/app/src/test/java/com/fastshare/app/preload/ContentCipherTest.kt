@@ -97,4 +97,20 @@ class ContentCipherTest {
     fun keysOfTheWrongLengthAreRefused() {
         assertThrows(IllegalArgumentException::class.java) { seal(ByteArray(4), ByteArray(16)) }
     }
+
+    @Test
+    fun sealedSizeMatchesEncryptForEverySize() {
+        for (chunkSize in intArrayOf(16, 64, 1024)) {
+            for (n in listOf(0, 1, chunkSize - 1, chunkSize, chunkSize + 1, 3 * chunkSize, 3 * chunkSize + 5)) {
+                val out = java.io.ByteArrayOutputStream()
+                val written = ContentCipher.encrypt(key, java.io.ByteArrayInputStream(ByteArray(n)), out, chunkSize)
+                org.junit.Assert.assertEquals(
+                    "size $n chunk $chunkSize",
+                    out.size().toLong(),
+                    ContentCipher.sealedSize(n.toLong(), chunkSize)
+                )
+                org.junit.Assert.assertEquals(out.size().toLong(), written.toLong())
+            }
+        }
+    }
 }
