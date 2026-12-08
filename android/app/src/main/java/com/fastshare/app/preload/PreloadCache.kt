@@ -43,6 +43,12 @@ class PreloadCache(
     fun isComplete(preloadId: String): Boolean =
         ID.matches(preloadId) && synchronized(lock) { preloadId in complete } && partFile(preloadId, FULL).isFile
 
+    /** Newest complete preload whose full ciphertext is still on disk; null when none. */
+    fun latestComplete(): String? {
+        val ordered = synchronized(lock) { complete.filter { it in created }.sortedByDescending { created.getValue(it) } }
+        return ordered.firstOrNull { partFile(it, FULL).isFile }
+    }
+
     fun has(preloadId: String, part: String): Boolean = ID.matches(preloadId) && partFile(preloadId, part).isFile
 
     /** Wipes one preload; true when something was removed. */

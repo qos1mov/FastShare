@@ -68,4 +68,24 @@ class PreloadCacheTest {
         c.purgeAll()
         org.junit.Assert.assertFalse(c.isComplete(id))
     }
+
+    @Test fun latestCompletePicksTheNewestFinishedPreloadOnly() {
+        val c = cache()
+        val old = "a".repeat(32)
+        val newer = "b".repeat(32)
+        val partial = "d".repeat(32)
+        assertEquals(null, c.latestComplete())
+        c.openPart(old, PreloadCache.FULL).use { it.write(1) }
+        c.markComplete(old)
+        now += 10
+        c.openPart(newer, PreloadCache.FULL).use { it.write(1) }
+        c.markComplete(newer)
+        now += 10
+        c.openPart(partial, PreloadCache.FULL).use { it.write(1) }
+        assertEquals(newer, c.latestComplete())
+        c.discard(newer)
+        assertEquals(old, c.latestComplete())
+        c.discard(old)
+        assertEquals(null, c.latestComplete())
+    }
 }

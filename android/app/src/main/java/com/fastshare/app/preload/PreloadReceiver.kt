@@ -9,6 +9,7 @@ import java.security.GeneralSecurityException
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 
 /**
  * Receiver side of a speculative preload. Ciphertext is cached while the hand is still on
@@ -40,6 +41,9 @@ class PreloadReceiver(
         data object Failed : Outcome
 
         data object NotPreloaded : Outcome
+
+        /** The claim itself failed (offline, lost race, timeout); no key was used. */
+        data class NotClaimed(val error: Throwable) : Outcome
     }
 
     private val mimes = ConcurrentHashMap<String, String>()
@@ -69,7 +73,14 @@ class PreloadReceiver(
         val mime = mimes[preloadId]
         if (mime == null || !cache.isComplete(preloadId)) return Outcome.NotPreloaded
         try {
-            val claimed = port.claim(preloadId)
+            // Before the key is released nothing was spent: the caller may fall back to the held transfer.
+            val claimed = try {
+                port.claim(preloadId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return Outcome.NotClaimed(e)
+            }
             val entry = media.begin("FastShare_${preloadId.take(DISPLAY_ID_CHARS)}", mime)
             try {
                 val sealed = Base64.getUrlDecoder().decode(claimed.wrappedKey)

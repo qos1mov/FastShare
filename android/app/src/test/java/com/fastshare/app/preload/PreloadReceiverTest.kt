@@ -45,7 +45,8 @@ class PreloadReceiverTest {
         tamper: Boolean = false,
         wrongHash: Boolean = false,
         sealedFor: String = me,
-        private val midFull: ((PreloadReceiver) -> Unit)? = null
+        private val midFull: ((PreloadReceiver) -> Unit)? = null,
+        private val claimError: Exception? = null
     ) : PreloadReceiver.Port {
         val key = ContentCipher.newKey()
         val parts = mutableMapOf<String, ByteArray>()
@@ -97,6 +98,7 @@ class PreloadReceiverTest {
 
         override fun claim(preloadId: String): PreloadReceiver.Claimed {
             claims++
+            claimError?.let { throw it }
             return PreloadReceiver.Claimed("dev-a", wrapped)
         }
 
@@ -165,5 +167,25 @@ class PreloadReceiverTest {
         assertFalse(f.entry.published)
         assertEquals(PreloadReceiver.Outcome.Saved("content://saved"), f.receiver.onDrop(id))
         assertEquals(1, f.claims)
+    }
+
+    @Test fun failedClaimFallsBackWithoutTouchingMedia() {
+        val f = Fixture(claimError = java.io.IOException("offline"))
+        f.receiver.onOffer(id, "image/jpeg")
+        val out = f.receiver.onDrop(id)
+        assertTrue(out is PreloadReceiver.Outcome.NotClaimed)
+        assertEquals(1, f.claims)
+        assertEquals(emptyList<Boolean>(), f.results)
+        assertFalse(f.entry.published)
+        assertFalse(f.entry.discarded)
+        assertFalse(f.cache.has(id, PreloadCache.FULL))
+    }
+
+    @Test fun cancelledClaimIsRethrown() {
+        val f = Fixture(claimError = kotlinx.coroutines.CancellationException("left screen"))
+        f.receiver.onOffer(id, "image/jpeg")
+        org.junit.Assert.assertThrows(kotlinx.coroutines.CancellationException::class.java) { f.receiver.onDrop(id) }
+        assertEquals(emptyList<Boolean>(), f.results)
+        assertFalse(f.cache.has(id, PreloadCache.FULL))
     }
 }
