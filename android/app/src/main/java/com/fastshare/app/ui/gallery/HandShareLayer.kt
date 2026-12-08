@@ -234,7 +234,16 @@ fun rememberHandShare(
                         machine.onObservation(obs) to machine.heldPhotoId()
                     }
                     main.execute {
-                        if (obs.isHandPresent) whoop.onHand(obs.handCenterX, obs.handCenterY)
+                        if (obs.isHandPresent) {
+                            // The predicted pose leads the camera by its measured latency (<= 50 ms).
+                            val pose = obs.pose
+                            if (pose == null) {
+                                whoop.onHand(obs.handCenterX, obs.handCenterY)
+                            } else {
+                                whoop.onHand(pose.x, pose.y)
+                                whoop.onPose(pose.logPalmSize, pose.rotationDeg, pose.tiltXDeg, pose.tiltYDeg)
+                            }
+                        }
                         if (held != null) lastHeld = held
                         whoop.onState(s, SystemClock.uptimeMillis(), DEFAULT_PHOTO_X, DEFAULT_PHOTO_Y)
                         session.onSenderState(s, held)

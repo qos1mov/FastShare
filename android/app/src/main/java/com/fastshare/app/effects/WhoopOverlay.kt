@@ -54,13 +54,17 @@ fun WhoopOverlay(
         val current = frame
         if (current.visible) {
             current.trail.forEach { g ->
-                PhotoLayer(g.x, g.y, g.scale, 1f, 1f, 0f, g.alpha, w, h, sizePx, photoSize, content)
+                PhotoLayer(g.x, g.y, g.scale, 1f, 1f, 0f, 0f, 0f, g.alpha, w, h, sizePx, photoSize, content)
             }
             val rad = current.directionDeg * PI.toFloat() / 180f
             val extra = current.stretch - 1f
             val sx = current.scale * (1f + extra * abs(cos(rad)))
             val sy = current.scale * (1f + extra * abs(sin(rad)))
-            PhotoLayer(current.x, current.y, 1f, sx, sy, current.rotationDeg, current.alpha, w, h, sizePx, photoSize, content)
+            PhotoLayer(
+                current.x, current.y, 1f, sx, sy,
+                current.rotationDeg, current.rotationXDeg, current.rotationYDeg,
+                current.alpha, w, h, sizePx, photoSize, content
+            )
         }
     }
 }
@@ -73,6 +77,8 @@ private fun PhotoLayer(
     scaleX: Float,
     scaleY: Float,
     rotation: Float,
+    rotationX: Float,
+    rotationY: Float,
     alpha: Float,
     w: Float,
     h: Float,
@@ -88,7 +94,13 @@ private fun PhotoLayer(
                 this.scaleX = scaleX * ghostScale
                 this.scaleY = scaleY * ghostScale
                 rotationZ = rotation
+                this.rotationX = rotationX
+                this.rotationY = rotationY
+                cameraDistance = CAMERA_DISTANCE * density
                 this.alpha = alpha.coerceIn(0f, 1f)
             }
     ) { content() }
 }
+
+/** Perspective depth for the palm tilt, in multiples of the density (keeps the tilt gentle). */
+private const val CAMERA_DISTANCE = 12f

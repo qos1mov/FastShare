@@ -43,7 +43,9 @@ data class HandObservation(
     val handCenterX: Float,
     val handCenterY: Float,
     val nearPhotoId: String? = null,
-    val nearReceiverId: String? = null
+    val nearReceiverId: String? = null,
+    /** Filtered, latency-compensated palm pose in view coordinates; null when no hand is tracked. */
+    val pose: HandPoseSample? = null
 )
 
 sealed interface GestureEvent {

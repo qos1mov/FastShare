@@ -32,7 +32,8 @@ class HandObservationMapper(
     private val photoHit: HitTester = HitTester { _, _ -> null },
     private val receiverHit: HitTester = HitTester { _, _ -> null },
     private val centerSmoothing: Double = 0.5,
-    private val viewport: Viewport = Viewport()
+    private val viewport: Viewport = Viewport(),
+    private val poseTracker: HandPoseTracker = HandPoseTracker()
 ) {
     init {
         require(centerSmoothing > 0.0 && centerSmoothing <= 1.0) { "centerSmoothing must be in (0, 1]" }
@@ -44,6 +45,7 @@ class HandObservationMapper(
     fun reset() {
         cx = null
         cy = null
+        poseTracker.reset()
     }
 
     fun noHand(timestampMs: Long): HandObservation {
@@ -60,13 +62,17 @@ class HandObservationMapper(
         )
     }
 
-    fun map(frame: HandFrame, rotationDegrees: Int, mirror: Boolean): HandObservation {
+    /** [leadMs] is the measured camera latency; the pose is predicted that far ahead (at most 50 ms). */
+    fun map(frame: HandFrame, rotationDegrees: Int, mirror: Boolean, leadMs: Long = 0L): HandObservation {
         val f = HandFeatures.from(frame)
         val (dx, dy) = CoordinateMapper.toDisplay(f.palmCenter.x, f.palmCenter.y, rotationDegrees, mirror)
         val sx = cx?.let { centerSmoothing * dx + (1 - centerSmoothing) * it } ?: dx
         val sy = cy?.let { centerSmoothing * dy + (1 - centerSmoothing) * it } ?: dy
         cx = sx
         cy = sy
+        val raw = HandPoseMath.from(frame.landmarks, rotationDegrees, mirror)
+        val tracked = poseTracker.update(raw, dx, dy, frame.timestampMs, leadMs)
+        val poseView = viewport.map(tracked.x, tracked.y)
         val fingers = listOf(f.indexExtension, f.middleExtension, f.ringExtension, f.pinkyExtension).count { it >= 0.5 }
         // The preview crops the camera image (FILL_CENTER); everything downstream uses view coordinates.
         val view = viewport.map(sx.toFloat(), sy.toFloat())
@@ -82,7 +88,8 @@ class HandObservationMapper(
             handCenterX = x,
             handCenterY = y,
             nearPhotoId = photoHit.hit(x, y),
-            nearReceiverId = receiverHit.hit(x, y)
+            nearReceiverId = receiverHit.hit(x, y),
+            pose = tracked.copy(x = poseView.x, y = poseView.y)
         )
     }
 }

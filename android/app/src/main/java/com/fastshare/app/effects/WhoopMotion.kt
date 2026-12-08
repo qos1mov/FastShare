@@ -1,6 +1,7 @@
 package com.fastshare.app.effects
 
 import com.fastshare.app.gesture.GestureState
+import com.fastshare.app.gesture.HandPoseMath
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -43,7 +44,10 @@ data class WhoopFrame(
     val stretch: Float,
     val directionDeg: Float,
     val alpha: Float,
-    val trail: List<TrailGhost>
+    val trail: List<TrailGhost>,
+    /** Tilt out of the screen that follows the palm; 0 with reduced motion. */
+    val rotationXDeg: Float = 0f,
+    val rotationYDeg: Float = 0f
 ) {
     val visible: Boolean get() = phase != WhoopPhase.IDLE
 
@@ -90,6 +94,16 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
     private var curX = 0f
     private var curY = 0f
     private var tiltDeg = 0f
+    private var curScale = 1f
+    private var fromScale = 1f
+    private var curPoseRot = 0f
+    private var fromPoseRot = 0f
+    private var handLogSize: Float? = null
+    private var grabLogSize: Float? = null
+    private var handRotation: Float? = null
+    private var grabRotation: Float? = null
+    private var handTiltX = 0f
+    private var handTiltY = 0f
     private val samples = ArrayDeque<Sample>()
 
     private data class Sample(val timeMs: Long, val x: Float, val y: Float, val scale: Float)
@@ -98,7 +112,47 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         phase = WhoopPhase.IDLE
         samples.clear()
         lastNowMs = -1L
+        handLogSize = null
+        grabLogSize = null
+        handRotation = null
+        grabRotation = null
+        handTiltX = 0f
+        handTiltY = 0f
+        curScale = 1f
+        curPoseRot = 0f
     }
+
+    /**
+     * Palm pose from [com.fastshare.app.gesture.HandPoseTracker]. While a photo is held its scale and
+     * turn follow the palm relative to the moment of the grab (scale clamped to 0.4-2.2).
+     */
+    fun onPose(logPalmSize: Float, rotationDeg: Float, tiltXDeg: Float, tiltYDeg: Float) {
+        handLogSize = logPalmSize
+        handRotation = rotationDeg
+        handTiltX = tiltXDeg
+        handTiltY = tiltYDeg
+        val active = phase == WhoopPhase.SNAP || phase == WhoopPhase.CARRY
+        if (active && grabLogSize == null) {
+            grabLogSize = logPalmSize
+            grabRotation = rotationDeg
+        }
+    }
+
+    private fun poseScale(): Float {
+        val now = handLogSize ?: return 1f
+        val grab = grabLogSize ?: return 1f
+        return HandPoseMath.scaleOf((now - grab).toDouble()).toFloat()
+    }
+
+    private fun poseRotation(): Float {
+        val now = handRotation ?: return 0f
+        val grab = grabRotation ?: return 0f
+        return (now - grab).coerceIn(-MAX_POSE_TURN_DEG, MAX_POSE_TURN_DEG)
+    }
+
+    private fun tiltX(): Float = if (reducedMotion) 0f else handTiltX
+
+    private fun tiltY(): Float = if (reducedMotion) 0f else handTiltY
 
     fun onHand(x: Float, y: Float) {
         handX = x
@@ -149,6 +203,10 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         curY = photoY
         tiltDeg = 0f
         samples.clear()
+        grabLogSize = handLogSize
+        grabRotation = handRotation
+        curScale = 1f
+        curPoseRot = 0f
     }
 
     private fun startLeaving(next: WhoopPhase, nowMs: Long) {
@@ -156,6 +214,8 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         phaseStartMs = nowMs
         fromX = curX
         fromY = curY
+        fromScale = curScale
+        fromPoseRot = curPoseRot
     }
 
     private fun snapFrame(elapsed: Long): WhoopFrame {
@@ -164,8 +224,10 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         curX = WhoopCurves.lerp(fromX, handX, p)
         curY = WhoopCurves.lerp(fromY, handY, p)
         if (t >= 1f) phase = WhoopPhase.CARRY
-        val scale = WhoopCurves.lerp(1f, timing.liftScale, p)
-        return WhoopFrame(WhoopPhase.SNAP, curX, curY, scale, 0f, 1f, 0f, 1f, emptyList())
+        val scale = WhoopCurves.lerp(1f, timing.liftScale * poseScale(), p)
+        curScale = scale
+        curPoseRot = poseRotation() * p
+        return WhoopFrame(WhoopPhase.SNAP, curX, curY, scale, curPoseRot, 1f, 0f, 1f, emptyList(), tiltX() * p, tiltY() * p)
     }
 
     private fun carryFrame(dtMs: Long): WhoopFrame {
@@ -187,7 +249,12 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
             stretch = 1f + min(MAX_CARRY_STRETCH, hypot(vx, vy) * STRETCH_PER_SPEED)
             direction = atan2(vy, vx) * 180f / PI.toFloat()
         }
-        return WhoopFrame(WhoopPhase.CARRY, curX, curY, timing.liftScale, tiltDeg, stretch, direction, 1f, emptyList())
+        curScale = timing.liftScale * poseScale()
+        curPoseRot = poseRotation()
+        return WhoopFrame(
+            WhoopPhase.CARRY, curX, curY, curScale, tiltDeg + curPoseRot, stretch, direction, 1f, emptyList(),
+            tiltX(), tiltY()
+        )
     }
 
     private fun flyFrame(elapsed: Long): WhoopFrame {
@@ -200,9 +267,9 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         val p = WhoopCurves.easeInCubic(t)
         val x = WhoopCurves.lerp(fromX, timing.flyTargetX, p)
         val y = fromY - FLY_ARC * sin(PI.toFloat() * t)
-        val scale = WhoopCurves.lerp(timing.liftScale, timing.flyEndScale, t)
+        val scale = WhoopCurves.lerp(fromScale, timing.flyEndScale, t)
         val alpha = if (t < FLY_FADE_START) 1f else 1f - (t - FLY_FADE_START) / (1f - FLY_FADE_START)
-        return WhoopFrame(WhoopPhase.FLY, x, y, scale, 0f, 1f + FLY_STRETCH * t, 0f, alpha, emptyList())
+        return WhoopFrame(WhoopPhase.FLY, x, y, scale, WhoopCurves.lerp(fromPoseRot, 0f, t), 1f + FLY_STRETCH * t, 0f, alpha, emptyList())
     }
 
     private fun returnFrame(elapsed: Long): WhoopFrame {
@@ -215,7 +282,15 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         val p = WhoopCurves.easeOutCubic(t)
         val x = WhoopCurves.lerp(fromX, originX, p)
         val y = WhoopCurves.lerp(fromY, originY, p)
-        return WhoopFrame(WhoopPhase.RETURN, x, y, WhoopCurves.lerp(timing.liftScale, 1f, p), 0f, 1f, 0f, 1f, emptyList())
+        return WhoopFrame(
+            WhoopPhase.RETURN, x, y,
+            WhoopCurves.lerp(
+                fromScale,
+                1f,
+                p
+            ),
+            WhoopCurves.lerp(fromPoseRot, 0f, p), 1f, 0f, 1f, emptyList()
+        )
     }
 
     /** Reduced motion: no travel, only a short fade where the photo was. */
@@ -225,7 +300,7 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
             return WhoopFrame.HIDDEN
         }
         val alpha = 1f - elapsed.toFloat() / timing.reducedFadeMs
-        return WhoopFrame(which, fromX, fromY, timing.liftScale, 0f, 1f, 0f, alpha, emptyList())
+        return WhoopFrame(which, fromX, fromY, fromScale, 0f, 1f, 0f, alpha, emptyList())
     }
 
     private fun withTrail(base: WhoopFrame, nowMs: Long): WhoopFrame {
@@ -252,6 +327,7 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         const val MIN_GHOST_DISTANCE = 0.004f
         const val MAX_GHOSTS = 6
         const val TRAIL_ALPHA = 0.45f
+        const val MAX_POSE_TURN_DEG = 180f
     }
 }
 

@@ -225,7 +225,7 @@ class HandTrackingController(
                 val points = hands[0].map { Landmark(it.x().toDouble(), it.y().toDouble(), it.z().toDouble()) }
                 // MediaPipe already filters by hand presence; handedness score is its classification confidence.
                 val score = result.handedness().firstOrNull()?.firstOrNull()?.score()?.toDouble() ?: 0.0
-                mapper.map(HandFrame(points, score, ts), rotation.get(), mirror = true)
+                mapper.map(HandFrame(points, score, ts), rotation.get(), mirror = true, leadMs = predictionLeadMs())
             }
             if (BuildConfig.DEBUG) {
                 val fps = stats.fps()
@@ -235,6 +235,9 @@ class HandTrackingController(
             onObservation(observation)
         }
     }
+
+    /** Look-ahead that hides the measured frame-to-result latency; the pose tracker caps it at 50 ms. */
+    private fun predictionLeadMs(): Long = stats.meanLatencyMs()?.toLong() ?: 0L
 
     companion object {
         const val MODEL_ASSET = "hand_landmarker.task"

@@ -126,4 +126,12 @@ class HandObservationMapperTest {
         assertEquals(GestureState.CANCELLED, sm.state)
         assertNull(sm.heldPhotoId())
     }
+
+    @Test
+    fun poseIsPresentOnlyWithAHand() {
+        val m = HandObservationMapper()
+        val pose = m.map(hand(open = true, ts = 1), 0, false, leadMs = 30L).pose
+        org.junit.Assert.assertNotNull(pose)
+        org.junit.Assert.assertNull(m.noHand(5).pose)
+    }
 }
