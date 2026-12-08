@@ -279,3 +279,12 @@ Seven Retrofit endpoints mirror backend/app/api/v1/preloads.py and PUT /devices/
 | Mutant: keyset reloaded on every access | killed (keysetIsLoadedOnceAndStable) |
 
 AndroidDeviceKeyset (AndroidKeysetManager with an Android Keystore master key) cannot run under Robolectric: NOT VERIFIED until a phone run. Mutants ran on backed-up files restored by a trap; cmp equal, zero markers left.
+
+## Hand Mode preload: receiver inbox (2026-12-08)
+
+| Check | Result |
+| --- | --- |
+| `testDebugUnitTest --tests preload.*` | GRADLE_EXIT=0; +5 PreloadInboxTest; ktlintFormat clean |
+| Mutant: discard does not wipe | killed (discardWipesTheCopy) |
+| Mutant: pull failure swallowed | killed (failedPullIsReportedNotDropped) |
+| Mutant: discard does not stop a running pull | first survived; test strengthened, then killed (discardWaitsForARunningPullBeforeWiping) |

@@ -23,7 +23,7 @@ class PreloadReceiver(
     private val cache: PreloadCache,
     private val media: PendingMediaWriter,
     private val port: Port
-) {
+) : PreloadSink {
     interface Port {
         fun openPart(preloadId: String, part: String): InputStream
 
@@ -45,7 +45,7 @@ class PreloadReceiver(
     private val mimes = ConcurrentHashMap<String, String>()
 
     /** Pulls preview then full ciphertext into the hidden cache; a failed pull leaves nothing behind. */
-    fun onOffer(preloadId: String, mimeType: String) {
+    override fun onOffer(preloadId: String, mimeType: String) {
         mimes[preloadId] = mimeType
         try {
             for (part in listOf(PreloadCache.PREVIEW, PreloadCache.FULL)) {
@@ -59,7 +59,7 @@ class PreloadReceiver(
         }
     }
 
-    fun onDiscard(preloadId: String) {
+    override fun onDiscard(preloadId: String) {
         mimes.remove(preloadId)
         cache.discard(preloadId)
     }
