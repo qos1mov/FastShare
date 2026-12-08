@@ -1,7 +1,6 @@
 package com.fastshare.app.lan
 
 import android.content.Context
-import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.math.BigInteger
@@ -57,10 +56,8 @@ object AndroidLanIdentity {
             .setCertificateSerialNumber(BigInteger.valueOf(start))
             .setCertificateNotBefore(Date(start))
             .setCertificateNotAfter(Date(end))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            // A screen-lock change must not invalidate the key: the LAN path has to work on a locked phone.
-            builder.setUserAuthenticationRequired(false)
-        }
+        // A screen-lock change must not invalidate the key: the LAN path has to work on a locked phone.
+        builder.setUserAuthenticationRequired(false)
         val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, KEYSTORE)
         generator.initialize(builder.build())
         generator.generateKeyPair()

@@ -9,8 +9,16 @@
   ObsoleteLintCustomCheck: the lint registries shipped inside androidx.navigation 2.8.x were compiled
   against an older lint API, so lint skips them. Nothing in this app is wrong; the warning goes away
   with the navigation update above.
+
+  CustomX509TrustManager (lan/PinnedTrustManager.kt only): the direct Wi-Fi path trusts a peer only
+  when the SHA-256 of its certificate equals the pin the backend published for a paired device; it
+  never accepts an unknown chain. PinnedTlsTest and LanPartTransferTest cover wrong pins, empty
+  chains and unpaired clients. Every other file keeps the check.
 -->
 <lint>
     <issue id="GradleDependency" severity="ignore" />
     <issue id="ObsoleteLintCustomCheck" severity="ignore" />
+    <issue id="CustomX509TrustManager">
+        <ignore path="src/main/java/com/fastshare/app/lan/PinnedTrustManager.kt" />
+    </issue>
 </lint>
