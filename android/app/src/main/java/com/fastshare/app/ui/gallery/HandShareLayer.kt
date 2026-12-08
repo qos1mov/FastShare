@@ -25,7 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
@@ -80,7 +82,6 @@ private const val DEFAULT_PHOTO_X = 0.5f
 private const val DEFAULT_PHOTO_Y = 0.5f
 private const val STALL_POLL_MS = 200L
 private const val CAMERA_ASPECT = 3f / 4f
-private const val HAND_THUMB_PX = 256
 
 /** What the hand layer wants the gallery to show; the screen owns every pixel. */
 data class HandShareState(
@@ -376,11 +377,20 @@ private fun reducedMotion(context: Context): Boolean = android.provider.Settings
 @Composable
 private fun HandPhotoThumb(data: Any?, modifier: Modifier = Modifier) {
     val shape = HeldPhotoShape
+    val context = LocalContext.current
+    val density = LocalDensity.current.density
+    val config = LocalConfiguration.current
+    val thumbPx = remember(density, config.screenWidthDp, config.screenHeightDp) {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val widthPx = (config.screenWidthDp * density).toInt()
+        val heightPx = (config.screenHeightDp * density).toInt()
+        HandThumbSize.px(density, widthPx, heightPx, lowRam = am?.isLowRamDevice == true)
+    }
     if (data == null) {
         Box(modifier.fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.primaryContainer))
     } else {
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current).data(data).size(HAND_THUMB_PX).build(),
+            model = ImageRequest.Builder(LocalContext.current).data(data).size(thumbPx).build(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = modifier.fillMaxSize().clip(shape)
