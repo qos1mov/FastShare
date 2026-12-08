@@ -250,3 +250,14 @@ Measured on nix after the last change of this step.
 | Mutant: key bundle length check removed | killed (badLengthIsRejected) |
 
 The plaintext SHA-256 values travel inside the HPKE-sealed key bundle, so the server never learns them. Each mutant ran on a backed-up file restored by a trap; cmp equal afterwards and zero mutation markers left.
+
+## Hand Mode preload: Android receive flow (2026-12-08)
+
+| Check | Result |
+| --- | --- |
+| `testDebugUnitTest --tests preload.*` | GRADLE_EXIT=0; 24 tests, 0 failures/errors/skips (+5 PreloadReceiverTest); 0 Kotlin warnings; ktlintFormat clean |
+| Mutant: SHA-256 check disabled | killed (hashMismatchIsNeverSaved) |
+| Mutant: pending entry kept on integrity failure | killed (tamperedCiphertextIsNeverSavedAndBoomerangs) |
+| Mutant: cache kept after the drop | killed (verifiedPhotoIsSavedAndTheCacheIsWiped) |
+
+The photo is published only after the decrypted bytes match the sealed SHA-256; any failure discards the pending entry and reports saved=false (boomerang). Mutants ran on a backed-up file restored by a trap; cmp equal, zero markers left.
