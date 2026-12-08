@@ -52,4 +52,20 @@ class PreloadCacheTest {
         assertThrows(IllegalArgumentException::class.java) { c.openPart(id, "../evil") }
         assertFalse(c.discard(".."))
     }
+
+    @Test fun aPartWrittenButNotMarkedIsNotComplete() {
+        val id = "0123456789abcdef0123456789abcdef"
+        val c = cache()
+        c.openPart(id, PreloadCache.FULL).use { it.write(ByteArray(8)) }
+        org.junit.Assert.assertFalse(c.isComplete(id))
+        c.markComplete(id)
+        org.junit.Assert.assertTrue(c.isComplete(id))
+        c.discard(id)
+        org.junit.Assert.assertFalse(c.isComplete(id))
+        c.openPart(id, PreloadCache.FULL).use { it.write(ByteArray(8)) }
+        org.junit.Assert.assertFalse(c.isComplete(id))
+        c.markComplete(id)
+        c.purgeAll()
+        org.junit.Assert.assertFalse(c.isComplete(id))
+    }
 }

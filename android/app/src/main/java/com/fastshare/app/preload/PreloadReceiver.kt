@@ -53,6 +53,7 @@ class PreloadReceiver(
                     cache.openPart(preloadId, part).use { input.copyTo(it, TransferIo.BUFFER_BYTES) }
                 }
             }
+            cache.markComplete(preloadId)
         } catch (e: Exception) {
             onDiscard(preloadId)
             throw e
@@ -66,7 +67,7 @@ class PreloadReceiver(
 
     fun onDrop(preloadId: String): Outcome {
         val mime = mimes[preloadId]
-        if (mime == null || !cache.has(preloadId, PreloadCache.FULL)) return Outcome.NotPreloaded
+        if (mime == null || !cache.isComplete(preloadId)) return Outcome.NotPreloaded
         try {
             val claimed = port.claim(preloadId)
             val entry = media.begin("FastShare_${preloadId.take(DISPLAY_ID_CHARS)}", mime)

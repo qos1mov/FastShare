@@ -41,7 +41,12 @@ class PreloadReceiverTest {
         }
     }
 
-    private inner class Fixture(tamper: Boolean = false, wrongHash: Boolean = false, sealedFor: String = me) : PreloadReceiver.Port {
+    private inner class Fixture(
+        tamper: Boolean = false,
+        wrongHash: Boolean = false,
+        sealedFor: String = me,
+        private val midFull: ((PreloadReceiver) -> Unit)? = null
+    ) : PreloadReceiver.Port {
         val key = ContentCipher.newKey()
         val parts = mutableMapOf<String, ByteArray>()
         val results = mutableListOf<Boolean>()
@@ -64,7 +69,31 @@ class PreloadReceiverTest {
             return out.toByteArray()
         }
 
-        override fun openPart(preloadId: String, part: String): InputStream = ByteArrayInputStream(parts.getValue(part))
+        override fun openPart(preloadId: String, part: String): InputStream {
+            val data = ByteArrayInputStream(parts.getValue(part))
+            val hook = midFull ?: return data
+            if (part != PreloadCache.FULL) return data
+            return object : InputStream() {
+                private var fired = false
+
+                private fun fire() {
+                    if (!fired) {
+                        fired = true
+                        hook(receiver)
+                    }
+                }
+
+                override fun read(): Int {
+                    fire()
+                    return data.read()
+                }
+
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    fire()
+                    return data.read(b, off, len)
+                }
+            }
+        }
 
         override fun claim(preloadId: String): PreloadReceiver.Claimed {
             claims++
@@ -124,5 +153,17 @@ class PreloadReceiverTest {
         assertEquals(PreloadReceiver.Outcome.NotPreloaded, f.receiver.onDrop(id))
         assertEquals(0, f.claims)
         assertTrue(f.results.isEmpty())
+    }
+
+    @Test fun dropDuringTheFullDownloadNeverClaims() {
+        val outcomes = mutableListOf<PreloadReceiver.Outcome>()
+        val f = Fixture(midFull = { outcomes += it.onDrop(id) })
+        f.receiver.onOffer(id, "image/jpeg")
+        assertEquals(listOf<PreloadReceiver.Outcome>(PreloadReceiver.Outcome.NotPreloaded), outcomes)
+        assertEquals(0, f.claims)
+        assertTrue(f.results.isEmpty())
+        assertFalse(f.entry.published)
+        assertEquals(PreloadReceiver.Outcome.Saved("content://saved"), f.receiver.onDrop(id))
+        assertEquals(1, f.claims)
     }
 }

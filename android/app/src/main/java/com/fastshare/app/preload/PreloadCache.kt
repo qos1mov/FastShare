@@ -14,6 +14,7 @@ class PreloadCache(
     private val ttlMs: Long = DEFAULT_TTL_MS
 ) {
     private val created = mutableMapOf<String, Long>()
+    private val complete = mutableSetOf<String>()
     private val lock = Any()
 
     /** Opens the ciphertext file of one part for writing; ids are validated so no path escapes [root]. */
@@ -32,12 +33,25 @@ class PreloadCache(
         return File(File(root, preloadId), "$part.bin")
     }
 
+    /** Marks a preload whose full part was written and closed; only then may a drop claim it. */
+    fun markComplete(preloadId: String) {
+        require(ID.matches(preloadId)) { "bad preload id" }
+        synchronized(lock) { complete += preloadId }
+    }
+
+    /** True only after [markComplete] and while the full ciphertext is still on disk. */
+    fun isComplete(preloadId: String): Boolean =
+        ID.matches(preloadId) && synchronized(lock) { preloadId in complete } && partFile(preloadId, FULL).isFile
+
     fun has(preloadId: String, part: String): Boolean = ID.matches(preloadId) && partFile(preloadId, part).isFile
 
     /** Wipes one preload; true when something was removed. */
     fun discard(preloadId: String): Boolean {
         if (!ID.matches(preloadId)) return false
-        synchronized(lock) { created.remove(preloadId) }
+        synchronized(lock) {
+            created.remove(preloadId)
+            complete.remove(preloadId)
+        }
         val dir = File(root, preloadId)
         return dir.exists() && dir.deleteRecursively()
     }
@@ -51,7 +65,10 @@ class PreloadCache(
 
     /** App start: nothing from an earlier process may survive. */
     fun purgeAll(): Int {
-        synchronized(lock) { created.clear() }
+        synchronized(lock) {
+            created.clear()
+            complete.clear()
+        }
         val dirs = root.listFiles()?.filter { it.isDirectory }.orEmpty()
         return dirs.count { it.deleteRecursively() }
     }
