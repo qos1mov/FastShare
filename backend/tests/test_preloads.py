@@ -157,3 +157,38 @@ def test_source_chosen_id_is_validated_and_never_reused(client: TestClient, team
     for bad in ("NOT-HEX", pid.upper(), pid[:31], "../" + pid[:29]):
         r = client.post(BASE, headers=team["a"].headers, json={**body, "preload_id": bad})
         assert r.status_code == 422, (bad, r.text)
+
+
+def test_claim_after_discard_is_refused(client: TestClient, team: dict[str, DeviceHandle]) -> None:
+    pid = _create(client, team)
+    assert client.post(f"{BASE}/{pid}/discard", headers=team["a"].headers).status_code == 204
+    r = client.post(f"{BASE}/{pid}/claim", headers=team["b"].headers)
+    assert r.status_code == 409, r.text
+
+
+def test_claim_after_ttl_before_purge_is_refused(
+    client: TestClient, team: dict[str, DeviceHandle], clock: FakeClock
+) -> None:
+    pid = _create(client, team)
+    clock.advance(3600)
+    r = client.post(f"{BASE}/{pid}/claim", headers=team["b"].headers)
+    assert r.status_code == 404, r.text
+
+
+def test_claim_that_expires_while_waiting_for_the_lock_is_refused(
+    client: TestClient,
+    team: dict[str, DeviceHandle],
+    clock: FakeClock,
+    container: Container,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pid = _create(client, team)
+    real_update = container.preloads.update
+
+    async def update_after_a_wait(preload_id: str, mutate: Any) -> Any:
+        clock.advance(3600)
+        return await real_update(preload_id, mutate)
+
+    monkeypatch.setattr(container.preloads, "update", update_after_a_wait)
+    r = client.post(f"{BASE}/{pid}/claim", headers=team["b"].headers)
+    assert r.status_code == 409, r.text

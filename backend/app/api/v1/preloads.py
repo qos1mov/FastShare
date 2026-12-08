@@ -189,13 +189,14 @@ async def claim_preload(preload_id: str, request: Request, auth: AuthDep, contai
     p = await _load(container, preload_id)
     if auth.device_id not in p.recipients:
         raise _not_found()
-    now = container.now()
     me = auth.device_id
 
     def take(item: Preload) -> None:
         if item.state is PreloadState.CLAIMED and item.claimed_by == me:
             return  # a retried claim by the winner gets the same answer
-        if item.state is not PreloadState.OPEN or item.expires_at <= now:
+        # Time is read under the row lock: a claim that waited for another worker must not
+        # win a preload that expired meanwhile.
+        if item.state is not PreloadState.OPEN or item.expires_at <= container.now():
             raise _Lost
         item.state = PreloadState.CLAIMED
         item.claimed_by = me
