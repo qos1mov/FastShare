@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +59,10 @@ import com.fastshare.app.gesture.TerminalRearm
 import com.fastshare.app.gesture.Viewport
 import com.fastshare.app.gesture.ZoneHitTester
 import com.fastshare.app.network.PeerDevice
+import com.fastshare.app.preload.ApiPreloadHook
+import com.fastshare.app.preload.ApiPreloadSenderPort
+import com.fastshare.app.preload.PreloadSender
+import com.fastshare.app.preload.PreviewEncoder
 import com.fastshare.app.transfer.TransferErrors
 import com.fastshare.app.transfer.TransferFailure
 import com.google.mediapipe.tasks.core.Delegate
@@ -174,6 +179,20 @@ fun rememberHandShare(
 
     val receiverId = ReceiverChoice.resolve(peers, null)
     SideEffect { session.receiverId = receiverId }
+
+    val currentPicked = rememberUpdatedState(picked)
+    val currentPeers = rememberUpdatedState(peers)
+    val preloadHook = remember {
+        ApiPreloadHook(
+            sender = PreloadSender(ApiPreloadSenderPort(container.api, container.session)),
+            photo = { id ->
+                currentPicked.value?.takeIf { it.id.toString() == id }?.let { PreviewEncoder.photoOf(context.contentResolver, it) }
+            },
+            peers = { currentPeers.value },
+            discardCall = { id -> container.session.withSession { container.api.discardPreload(id) } }
+        )
+    }
+    SideEffect { session.preloadHook = preloadHook }
 
     LaunchedEffect(available) {
         if (!available) return@LaunchedEffect

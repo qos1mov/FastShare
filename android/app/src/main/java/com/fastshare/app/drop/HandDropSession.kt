@@ -32,6 +32,10 @@ class HandDropSession(
     @Volatile
     var receiverId: String? = null
 
+    /** Grab-time encrypted preload; null keeps the held transfer only (also the fallback). */
+    @Volatile
+    var preloadHook: PreloadHook? = null
+
     private var source: SourceDropCoordinator? = null
     private var sourceFor: String? = null
     private val receiver = ReceiverDropCoordinator(scope, port, ::onEvent)
@@ -86,6 +90,7 @@ class HandDropSession(
             source = SourceDropCoordinator(scope, port, id, ::onEvent)
             sourceFor = id
         }
+        source?.preload = preloadHook
         return source
     }
 
