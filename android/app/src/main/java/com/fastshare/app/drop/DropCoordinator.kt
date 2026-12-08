@@ -26,6 +26,17 @@ interface DropPort {
     suspend fun release(): String?
 }
 
+/**
+ * Speculative encrypted preload started at grab, before the target is known. The receiver that
+ * claims it gets the key; a failure here never blocks the held-transfer fallback.
+ */
+interface PreloadHook {
+    /** Encrypts and pushes the photo to every online paired peer; null when no peer can take one. */
+    suspend fun start(photoId: String): String?
+
+    suspend fun discard(preloadId: String)
+}
+
 sealed interface DropEvent {
     enum class Stage { CREATE, HAND_LEFT, CANCEL, RELEASE }
 
@@ -54,6 +65,13 @@ class SourceDropCoordinator(
     private val emit: (DropEvent) -> Unit
 ) {
     private var held: Deferred<String?>? = null
+
+    /** Set by the session; null keeps the held-transfer flow only. */
+    var preload: PreloadHook? = null
+
+    /** Preload errors are reported here; the held transfer still runs (fallback). */
+    var onPreloadFailure: (Throwable) -> Unit = {}
+    private var preloading: Deferred<String?>? = null
     private val jobs = mutableListOf<Job>()
 
     fun onTransition(previous: GestureState, next: GestureState, heldPhotoId: String?) {
@@ -69,6 +87,7 @@ class SourceDropCoordinator(
                     null
                 }
             }
+            startPreload(heldPhotoId)
             return
         }
         if (previous.carriesPhoto && (next == GestureState.TRACKING_LOST || next == GestureState.RELEASED)) {
@@ -89,6 +108,7 @@ class SourceDropCoordinator(
 
     /** Explicit cancel (mode off, cancel button): withdraws the held transfer on the server. */
     fun userCancel() {
+        cancelPreload()
         val pending = held
         held = null
         if (pending == null) {
@@ -114,10 +134,44 @@ class SourceDropCoordinator(
     /** Starts a new gesture. The previous held transfer stays claimable until its window or expiry ends. */
     fun reset() {
         held = null
+        // A released preload stays claimable; the server closes it by claim, discard or TTL.
+        preloading = null
+    }
+
+    private fun startPreload(photoId: String) {
+        val hook = preload ?: return
+        preloading = scope.async {
+            try {
+                hook.start(photoId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onPreloadFailure(e)
+                null
+            }
+        }
+    }
+
+    /** Waits for a running upload, then discards, so no receiver keeps a copy. */
+    private fun cancelPreload() {
+        val pending = preloading ?: return
+        val hook = preload ?: return
+        preloading = null
+        jobs += scope.launch {
+            val id = pending.await() ?: return@launch
+            try {
+                hook.discard(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onPreloadFailure(e)
+            }
+        }
     }
 
     suspend fun awaitIdle() {
         held?.join()
+        preloading?.join()
         jobs.toList().joinAll()
     }
 }
