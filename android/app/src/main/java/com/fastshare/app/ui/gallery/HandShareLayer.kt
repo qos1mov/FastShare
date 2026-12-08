@@ -45,10 +45,12 @@ import com.fastshare.app.drop.DropStatusKind
 import com.fastshare.app.drop.HandDropSession
 import com.fastshare.app.drop.RealDropPort
 import com.fastshare.app.drop.ReceiverChoice
+import com.fastshare.app.effects.FeelMoment
 import com.fastshare.app.effects.GlassSupport
 import com.fastshare.app.effects.LandingOverlay
 import com.fastshare.app.effects.WhoopChoreographer
 import com.fastshare.app.effects.WhoopOverlay
+import com.fastshare.app.effects.performFeel
 import com.fastshare.app.effects.performHaptic
 import com.fastshare.app.gallery.GalleryImage
 import com.fastshare.app.gesture.GestureState
@@ -175,6 +177,7 @@ fun rememberHandShare(
             onFailure = {
                 dropFailure = TransferErrors.classify(it)
                 whoop.onSendFailed(SystemClock.elapsedRealtime())
+                performFeel(view, FeelMoment.ERROR)
             },
             onPreloadFallback = { android.util.Log.w("FastShare", "preload skipped, held transfer used", it) },
             onHaptic = { performHaptic(view, it) },
@@ -334,6 +337,7 @@ fun rememberHandShare(
  */
 @Composable
 fun HandArrivalOverlay(state: HandShareState, modifier: Modifier = Modifier) {
+    val arrivalView = LocalView.current
     val token = state.receivedToken
     if (token == 0 || state.isSender) return
     val context = LocalContext.current
@@ -341,7 +345,8 @@ fun HandArrivalOverlay(state: HandShareState, modifier: Modifier = Modifier) {
         token = token,
         reducedMotion = reducedMotion(context),
         modifier = modifier.fillMaxSize(),
-        tier = GlassSupport.tierFor(Build.VERSION.SDK_INT, context.appContainer.capability.useCpuDelegate)
+        tier = GlassSupport.tierFor(Build.VERSION.SDK_INT, context.appContainer.capability.useCpuDelegate),
+        onImpact = { performFeel(arrivalView, FeelMoment.LAND) }
     ) {
         HandPhotoThumb(state.receivedUri?.toUri())
     }
