@@ -62,5 +62,17 @@ class OneEuroFilter(private val minCutoffHz: Double = 1.0, private val beta: Dou
         /** Linear look-ahead of [value] by [leadMs], clamped to 0..[MAX_PREDICTION_MS]. */
         fun predict(value: Double, velocityPerSec: Double, leadMs: Long): Double =
             value + velocityPerSec * leadMs.coerceIn(0L, MAX_PREDICTION_MS) / 1000.0
+
+        /**
+         * [predict] that only leads real motion: below [minSpeed] (units per second) there is no lead,
+         * at twice it the full lead, smoothly in between. The filtered speed of a still hand is noise,
+         * and leading it would turn the noise into a tremble.
+         */
+        fun predictGated(value: Double, velocityPerSec: Double, leadMs: Long, minSpeed: Double): Double {
+            if (minSpeed <= 0.0) return predict(value, velocityPerSec, leadMs)
+            val u = ((abs(velocityPerSec) - minSpeed) / minSpeed).coerceIn(0.0, 1.0)
+            val gate = u * u * (3.0 - 2.0 * u)
+            return value + velocityPerSec * gate * leadMs.coerceIn(0L, MAX_PREDICTION_MS) / 1000.0
+        }
     }
 }

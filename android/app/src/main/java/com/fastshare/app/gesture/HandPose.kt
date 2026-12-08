@@ -90,7 +90,7 @@ data class HandPoseSample(
  * and shrinking feel symmetric. Reset when the hand is lost.
  */
 class HandPoseTracker(
-    positionFilter: () -> OneEuroFilter = { OneEuroFilter(minCutoffHz = 1.2, beta = 4.0) },
+    positionFilter: () -> OneEuroFilter = { OneEuroFilter(minCutoffHz = 1.2, beta = POSITION_BETA) },
     shapeFilter: () -> OneEuroFilter = { OneEuroFilter(minCutoffHz = 1.0, beta = 0.3) }
 ) {
     private val fx = positionFilter()
@@ -110,14 +110,25 @@ class HandPoseTracker(
         val rotation = HandPoseMath.unwrap(lastRotation, pose.rotationDeg)
         lastRotation = rotation
         val logSize = ln(pose.palmSize.coerceAtLeast(1e-6))
-        fun OneEuroFilter.ahead(v: Double): Double = OneEuroFilter.predict(filter(v, timeMs), velocityPerSec, leadMs)
+        fun OneEuroFilter.ahead(v: Double, minSpeed: Double): Double =
+            OneEuroFilter.predictGated(filter(v, timeMs), velocityPerSec, leadMs, minSpeed)
         return HandPoseSample(
-            x = fx.ahead(centerX).toFloat(),
-            y = fy.ahead(centerY).toFloat(),
-            logPalmSize = fSize.ahead(logSize).toFloat(),
-            rotationDeg = fRot.ahead(rotation).toFloat(),
+            x = fx.ahead(centerX, LEAD_MIN_POSITION_SPEED).toFloat(),
+            y = fy.ahead(centerY, LEAD_MIN_POSITION_SPEED).toFloat(),
+            logPalmSize = fSize.ahead(logSize, LEAD_MIN_LOG_SIZE_SPEED).toFloat(),
+            rotationDeg = fRot.ahead(rotation, LEAD_MIN_ROTATION_SPEED).toFloat(),
             tiltXDeg = fTiltX.filter(pose.tiltXDeg, timeMs).toFloat(),
             tiltYDeg = fTiltY.filter(pose.tiltYDeg, timeMs).toFloat()
         )
+    }
+
+    internal companion object {
+        /** Speed sensitivity of the position cutoff: 4.0 opened the filter on mere landmark noise. */
+        const val POSITION_BETA = 2.0
+
+        /** Below these filtered speeds (per second) the pose is not predicted ahead at all. */
+        const val LEAD_MIN_POSITION_SPEED = 0.15
+        const val LEAD_MIN_LOG_SIZE_SPEED = 0.3
+        const val LEAD_MIN_ROTATION_SPEED = 20.0
     }
 }
