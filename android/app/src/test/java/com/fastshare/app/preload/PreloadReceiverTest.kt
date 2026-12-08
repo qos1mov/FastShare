@@ -188,4 +188,49 @@ class PreloadReceiverTest {
         assertEquals(emptyList<Boolean>(), f.results)
         assertFalse(f.cache.has(id, PreloadCache.FULL))
     }
+
+    private fun cached(f: Fixture, make: () -> PreloadReceiver = { f.receiver }) =
+        CachedReceiverPreload(f.cache, make, kotlinx.coroutines.Dispatchers.Unconfined)
+
+    @Test fun cachedDropWithoutACompletePreloadFallsBackWithoutClaiming() {
+        val f = Fixture()
+        val r = kotlinx.coroutines.runBlocking { cached(f).drop() }
+        assertEquals(com.fastshare.app.drop.PreloadDrop.Fallback(null), r)
+        assertEquals(0, f.claims)
+    }
+
+    @Test fun cachedDropSavesTheVerifiedPhoto() {
+        val f = Fixture()
+        f.receiver.onOffer(id, "image/jpeg")
+        val r = kotlinx.coroutines.runBlocking { cached(f).drop() }
+        assertEquals(com.fastshare.app.drop.PreloadDrop.Saved("content://saved"), r)
+        assertEquals(listOf(true), f.results)
+    }
+
+    @Test fun cachedDropOfTamperedDataIsAFailureNotAFallback() {
+        val f = Fixture(tamper = true)
+        f.receiver.onOffer(id, "image/jpeg")
+        val r = kotlinx.coroutines.runBlocking { cached(f).drop() }
+        assertTrue(r is com.fastshare.app.drop.PreloadDrop.Failed)
+        assertFalse(f.entry.published)
+        assertEquals(listOf(false), f.results)
+    }
+
+    @Test fun cachedDropWithAnOfflineClaimFallsBack() {
+        val err = java.io.IOException("offline")
+        val f = Fixture(claimError = err)
+        f.receiver.onOffer(id, "image/jpeg")
+        val r = kotlinx.coroutines.runBlocking { cached(f).drop() }
+        assertEquals(com.fastshare.app.drop.PreloadDrop.Fallback(err), r)
+        assertEquals(emptyList<Boolean>(), f.results)
+    }
+
+    @Test fun cachedDropFallsBackWhenTheReceiverCannotBeBuilt() {
+        val f = Fixture()
+        f.receiver.onOffer(id, "image/jpeg")
+        val err = IllegalStateException("no device id")
+        val r = kotlinx.coroutines.runBlocking { cached(f) { throw err }.drop() }
+        assertEquals(com.fastshare.app.drop.PreloadDrop.Fallback(err), r)
+        assertEquals(0, f.claims)
+    }
 }
