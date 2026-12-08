@@ -236,3 +236,17 @@ Measured on nix after the last change of this step. Preloads live in process mem
 | Mutant: relay reader waits for the whole upload | killed (test_reader_gets_chunks_before_the_upload_ends) |
 
 Each mutant ran on a backed-up file restored by a trap; cmp equal afterwards and zero mutation markers left.
+
+## Hand Mode preload: Android receive cache, key bundle, socket frames (2026-12-08)
+
+Measured on nix after the last change of this step.
+
+| Check | Result |
+| --- | --- |
+| `testDebugUnitTest --tests preload.* --tests network.*` | GRADLE_EXIT=0; 37 tests, 0 failures/errors/skips (+4 PreloadCacheTest, +2 KeyBundleTest); 0 Kotlin warnings; ktlintFormat clean |
+| Mutant: TTL boundary `>=` changed to `>` | killed (ttlPurgeRemovesOnlyExpiredEntries) |
+| Mutant: preload id validation removed (path escape) | killed (idsCannotEscapeTheCacheDirectory) |
+| Mutant: app-start purge removes nothing | killed (appStartPurgesEverythingLeftByAnEarlierProcess) |
+| Mutant: key bundle length check removed | killed (badLengthIsRejected) |
+
+The plaintext SHA-256 values travel inside the HPKE-sealed key bundle, so the server never learns them. Each mutant ran on a backed-up file restored by a trap; cmp equal afterwards and zero mutation markers left.

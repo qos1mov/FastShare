@@ -50,6 +50,18 @@ object KeyWrap {
             .encrypt(contentKey, context)
     }
 
+    /** Seals a [KeyBundle] (key plus plaintext hashes) for one receiver. */
+    fun wrapBundle(bundle: KeyBundle, receiverPublicKey: ByteArray, context: ByteArray): ByteArray {
+        val handle = TinkProtoKeysetFormat.parseKeysetWithoutSecret(receiverPublicKey, RegistryConfiguration.get())
+        return handle
+            .getPrimitive(RegistryConfiguration.get(), HybridEncrypt::class.java)
+            .encrypt(bundle.encode(), context)
+    }
+
+    /** Opens a bundle sealed by [wrapBundle]; throws for another receiver, context or a bad length. */
+    fun unwrapBundle(wrapped: ByteArray, privateKeyset: KeysetHandle, context: ByteArray): KeyBundle =
+        KeyBundle.decode(unwrap(wrapped, privateKeyset, context))
+
     /** Throws [java.security.GeneralSecurityException] for another receiver's key or context. */
     fun unwrap(wrapped: ByteArray, privateKeyset: KeysetHandle, context: ByteArray): ByteArray = privateKeyset
         .getPrimitive(RegistryConfiguration.get(), HybridDecrypt::class.java)

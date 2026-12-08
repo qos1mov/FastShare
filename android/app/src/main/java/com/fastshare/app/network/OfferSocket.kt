@@ -34,7 +34,8 @@ class OfferSocket(
     private val onResync: () -> Unit,
     private val pingIntervalMs: Long = 15_000,
     private val backoff: ReconnectBackoff = ReconnectBackoff(),
-    private val onIncoming: (transferId: String, windowMs: Long) -> Unit = { _, _ -> }
+    private val onIncoming: (transferId: String, windowMs: Long) -> Unit = { _, _ -> },
+    private val onPreload: (WsServerFrame) -> Unit = {}
 ) {
     private val lock = Any()
     private var running = false
@@ -133,6 +134,8 @@ class OfferSocket(
                 "transfer_incoming" -> frame.transferId?.let { id ->
                     onIncoming(id, ((frame.windowSeconds ?: 0.0) * MS_PER_SECOND).toLong())
                 }
+                "preload_offer", "preload_discard", "preload_claimed", "preload_saved", "preload_failed" ->
+                    if (frame.preloadId != null) onPreload(frame)
             }
         }
 

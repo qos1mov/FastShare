@@ -91,5 +91,11 @@ data class WsServerFrame(
     @Json(name = "size_bytes") val sizeBytes: Long? = null,
     val delivered: Boolean? = null,
     val code: String? = null,
-    @Json(name = "window_seconds") val windowSeconds: Double? = null
+    @Json(name = "window_seconds") val windowSeconds: Double? = null,
+    // Hand Mode preload frames: preload_offer, preload_discard, preload_claimed, preload_saved, preload_failed.
+    @Json(name = "preload_id") val preloadId: String? = null,
+    @Json(name = "preview_size") val previewSize: Long? = null,
+    @Json(name = "full_size") val fullSize: Long? = null,
+    val reason: String? = null,
+    @Json(name = "expires_at") val expiresAt: String? = null
 )
