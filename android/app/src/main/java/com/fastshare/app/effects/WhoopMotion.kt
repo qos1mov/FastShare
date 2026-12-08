@@ -5,7 +5,6 @@ import com.fastshare.app.gesture.HandPoseMath
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -21,7 +20,6 @@ enum class WhoopPhase { IDLE, SNAP, CARRY, FLY, RETURN, BOOMERANG }
 
 data class WhoopTiming(
     val snapMs: Long = 140L,
-    val followTauMs: Float = 45f,
     val flyMs: Long = 220L,
     val returnMs: Long = 180L,
     val trailMs: Long = 150L,
@@ -108,7 +106,11 @@ object WhoopCurves {
 }
 
 /** Drives one photo through grab, carry and release. Call [frame] once per rendered frame. */
-class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), private val reducedMotion: Boolean = false) {
+class WhoopChoreographer(
+    private val timing: WhoopTiming = WhoopTiming(),
+    private val reducedMotion: Boolean = false,
+    private val smoothing: CarrySmoothing = CarrySmoothing()
+) {
     var phase: WhoopPhase = WhoopPhase.IDLE
         private set
 
@@ -133,6 +135,8 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
     private var grabRotation: Float? = null
     private var handTiltX = 0f
     private var handTiltY = 0f
+    private var smoother: CarrySmoother? = null
+    private var carryStill = true
     private val samples = ArrayDeque<Sample>()
 
     /** When the last throw started (-1 when none) and its height, so a late failure can still bring it back. */
@@ -154,6 +158,8 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         curScale = 1f
         curPoseRot = 0f
         flyStartMs = -1L
+        smoother = null
+        carryStill = true
     }
 
     /**
@@ -272,6 +278,8 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         grabRotation = handRotation
         curScale = 1f
         curPoseRot = 0f
+        smoother = null
+        carryStill = true
     }
 
     private fun startLeaving(next: WhoopPhase, nowMs: Long) {
@@ -310,32 +318,60 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
     /** Direction from the photo's origin to the hand, so the squash lies along the travel. */
     private fun snapDirectionDeg(): Float = atan2(handY - originY, handX - originX) * 180f / PI.toFloat()
 
+    /**
+     * The carry: every channel (position, scale, turn, tilt) is smoothed in real frame time by
+     * [CarrySmoother], so a 20-30 fps camera still draws smoothly at 60 or 120 fps and a still hand
+     * holds the photo still. Squash, lean and trail only appear once the smoother reports motion.
+     */
     private fun carryFrame(dtMs: Long): WhoopFrame {
-        val k = when {
-            reducedMotion -> 1f
-            dtMs <= 0L -> 0f
-            else -> 1f - exp(-dtMs / timing.followTauMs)
+        val target = carryTarget()
+        if (reducedMotion) {
+            smoother = CarrySmoother.at(target, smoothing)
+            curX = target.x
+            curY = target.y
+            curScale = target.scale
+            curPoseRot = target.rotationDeg
+            tiltDeg = 0f
+            return WhoopFrame(
+                WhoopPhase.CARRY, curX, curY, curScale, curPoseRot, 1f, 0f, 1f, emptyList(), 0f, 0f
+            )
         }
-        val px = curX
-        val py = curY
-        curX += (handX - px) * k
-        curY += (handY - py) * k
+        // First carry frame: the position continues from where the snap left it; scale, turn and tilt
+        // already equal the snap's end values, so they start on the target.
+        val next = (smoother ?: CarrySmoother.at(target.copy(x = curX, y = curY), smoothing)).step(target, dtMs.toFloat())
+        smoother = next
+        val pose = next.pose
+        curX = pose.x
+        curY = pose.y
+        curScale = pose.scale
+        curPoseRot = pose.rotationDeg
+        // A resting hand gets no lean, no stretch and no trail at all: that is the trembling.
+        val vx = next.x.velocity * 1000f
+        val vy = next.y.velocity * 1000f
         var stretch = 1f
         var direction = 0f
-        if (dtMs > 0L && !reducedMotion) {
-            val vx = (curX - px) / dtMs * 1000f
-            val vy = (curY - py) / dtMs * 1000f
+        if (pose.still) {
+            tiltDeg = 0f
+        } else {
             tiltDeg = (vx * TILT_PER_SPEED).coerceIn(-timing.maxTiltDeg, timing.maxTiltDeg)
-            stretch = 1f + min(MAX_CARRY_STRETCH, hypot(vx, vy) * STRETCH_PER_SPEED)
+            stretch = 1f + min(MAX_CARRY_STRETCH, pose.speed * STRETCH_PER_SPEED)
             direction = atan2(vy, vx) * 180f / PI.toFloat()
         }
-        curScale = timing.liftScale * poseScale()
-        curPoseRot = poseRotation()
+        carryStill = pose.still
         return WhoopFrame(
             WhoopPhase.CARRY, curX, curY, curScale, tiltDeg + curPoseRot, stretch, direction, 1f, emptyList(),
-            tiltX(), tiltY()
+            pose.tiltXDeg, pose.tiltYDeg
         )
     }
+
+    private fun carryTarget(): CarryTarget = CarryTarget(
+        x = handX,
+        y = handY,
+        scale = timing.liftScale * poseScale(),
+        rotationDeg = poseRotation(),
+        tiltXDeg = tiltX(),
+        tiltYDeg = tiltY()
+    )
 
     private fun flyFrame(elapsed: Long): WhoopFrame {
         if (reducedMotion) return fadeOut(WhoopPhase.FLY, elapsed)
@@ -413,6 +449,12 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
 
     private fun withTrail(base: WhoopFrame, nowMs: Long): WhoopFrame {
         if (reducedMotion) return base
+        // A photo resting in a still hand has no trail: ghosts on an unmoving photo look like fringing.
+        if (base.phase == WhoopPhase.CARRY && carryStill) {
+            samples.clear()
+            samples.addLast(Sample(nowMs, base.x, base.y, base.scale))
+            return base
+        }
         samples.addLast(Sample(nowMs, base.x, base.y, base.scale))
         while (samples.size > 1 && nowMs - samples.first().timeMs > timing.trailMs) samples.removeFirst()
         val older = samples.toList().dropLast(1)
