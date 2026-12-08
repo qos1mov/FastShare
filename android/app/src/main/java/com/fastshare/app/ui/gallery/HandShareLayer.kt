@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
@@ -43,6 +44,7 @@ import com.fastshare.app.drop.DropStatusKind
 import com.fastshare.app.drop.HandDropSession
 import com.fastshare.app.drop.RealDropPort
 import com.fastshare.app.drop.ReceiverChoice
+import com.fastshare.app.effects.LandingOverlay
 import com.fastshare.app.effects.WhoopChoreographer
 import com.fastshare.app.effects.WhoopOverlay
 import com.fastshare.app.effects.performHaptic
@@ -168,7 +170,10 @@ fun rememberHandShare(
             takeClaim = port::takeClaim,
             save = { container.transfers.receiveReleased(it) },
             onStatus = { dropStatus = it },
-            onFailure = { dropFailure = TransferErrors.classify(it) },
+            onFailure = {
+                dropFailure = TransferErrors.classify(it)
+                whoop.onSendFailed(SystemClock.elapsedRealtime())
+            },
             onPreloadFallback = { android.util.Log.w("FastShare", "preload skipped, held transfer used", it) },
             onHaptic = { performHaptic(view, it) },
             onSaved = { uri ->
@@ -319,6 +324,24 @@ fun rememberHandShare(
         isSender = isSender,
         whoop = whoop
     )
+}
+
+/**
+ * Draws the photo arriving on the receiver: it streaks in and lands with one hop. Keyed on
+ * [HandShareState.receivedToken] so every save plays it once.
+ */
+@Composable
+fun HandArrivalOverlay(state: HandShareState, modifier: Modifier = Modifier) {
+    val token = state.receivedToken
+    if (token == 0 || state.isSender) return
+    val context = LocalContext.current
+    LandingOverlay(
+        token = token,
+        reducedMotion = reducedMotion(context),
+        modifier = modifier.fillMaxSize()
+    ) {
+        HandPhotoThumb(state.receivedUri?.toUri())
+    }
 }
 
 /** Draws the picked photo riding the hand; nothing is drawn unless this phone is sending. */

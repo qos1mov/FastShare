@@ -58,8 +58,9 @@ fun WhoopOverlay(
             }
             val rad = current.directionDeg * PI.toFloat() / 180f
             val extra = current.stretch - 1f
-            val sx = current.scale * (1f + extra * abs(cos(rad)))
-            val sy = current.scale * (1f + extra * abs(sin(rad)))
+            val thin = current.across
+            val sx = current.scale * (1f + extra * abs(cos(rad))) * (thin + (1f - thin) * abs(sin(rad)))
+            val sy = current.scale * (1f + extra * abs(sin(rad))) * (thin + (1f - thin) * abs(cos(rad)))
             PhotoLayer(
                 current.x, current.y, 1f, sx, sy,
                 current.rotationDeg, current.rotationXDeg, current.rotationYDeg,

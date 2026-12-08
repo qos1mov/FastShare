@@ -5,7 +5,6 @@ import com.fastshare.app.gesture.HandPoseMath
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
@@ -18,7 +17,7 @@ import kotlin.math.sin
  * Pure Kotlin with no Compose or Android types, so every curve is unit-testable.
  * Coordinates are display fractions 0..1 of the Hand Transfer area.
  */
-enum class WhoopPhase { IDLE, SNAP, CARRY, FLY, RETURN }
+enum class WhoopPhase { IDLE, SNAP, CARRY, FLY, RETURN, BOOMERANG }
 
 data class WhoopTiming(
     val snapMs: Long = 140L,
@@ -27,6 +26,9 @@ data class WhoopTiming(
     val returnMs: Long = 180L,
     val trailMs: Long = 150L,
     val reducedFadeMs: Long = 140L,
+    /** Failed send: the photo is thrown out and comes back like a boomerang. */
+    val boomerangMs: Long = 520L,
+    val boomerangReach: Float = 0.22f,
     val liftScale: Float = 1.18f,
     val flyEndScale: Float = 0.7f,
     val maxTiltDeg: Float = 14f,
@@ -47,7 +49,12 @@ data class WhoopFrame(
     val trail: List<TrailGhost>,
     /** Tilt out of the screen that follows the palm; 0 with reduced motion. */
     val rotationXDeg: Float = 0f,
-    val rotationYDeg: Float = 0f
+    val rotationYDeg: Float = 0f,
+    /**
+     * Scale across the motion while [stretch] is along it. Area-preserving squash and
+     * stretch, so a photo that stretches also thins; 1 when there is no squash.
+     */
+    val across: Float = 1f
 ) {
     val visible: Boolean get() = phase != WhoopPhase.IDLE
 
@@ -57,6 +64,12 @@ data class WhoopFrame(
 }
 
 object WhoopCurves {
+    /** Grab and landing spring: one visible hop (peak about 7%), the rest below a quarter of it. */
+    const val SPRING_ZETA = 0.65f
+
+    /** Periods of the spring inside one phase: 1.6 gives exactly one visible hop (about 7%). */
+    const val SPRING_CYCLES = 1.6f
+
     fun clamp01(v: Float): Float = min(1f, max(0f, v))
 
     fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
@@ -69,6 +82,22 @@ object WhoopCurves {
     fun easeInCubic(t: Float): Float {
         val c = clamp01(t)
         return c * c * c
+    }
+
+    /**
+     * Spring progress for a phase of [durationMs]: one visible hop, settled by the end.
+     * Pure in elapsed time, so a dropped frame cannot shift it.
+     */
+    fun spring(elapsedMs: Long, durationMs: Long): Float {
+        if (durationMs <= 0L) return 1f
+        val seconds = durationMs / 1000f
+        // One hop inside the phase: omega is tied to the duration (SPRING_CYCLES periods), and the
+        // value is normalised so the phase ends exactly at 1 instead of short of it.
+        val omega = SPRING_CYCLES * 2f * PI.toFloat() / seconds
+        val end = Spring.position(seconds, SPRING_ZETA, omega)
+        if (end <= 0f) return 1f
+        val raw = Spring.position(clamp01(elapsedMs / 1000f / seconds) * seconds, SPRING_ZETA, omega)
+        return raw / end
     }
 
     /** Fast approach with one short overshoot; 0 at t=0 and exactly 1 at t=1. */
@@ -169,6 +198,20 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         }
     }
 
+    /**
+     * The send failed after the photo had already flown off: it comes back like a boomerang and
+     * lands where it was picked up. Ignored unless a photo is in flight or in the hand.
+     */
+    fun onSendFailed(nowMs: Long) {
+        if (phase == WhoopPhase.IDLE || phase == WhoopPhase.BOOMERANG) return
+        fromX = curX
+        fromY = curY
+        fromScale = curScale
+        fromPoseRot = curPoseRot
+        phase = WhoopPhase.BOOMERANG
+        phaseStartMs = nowMs
+    }
+
     fun frame(nowMs: Long): WhoopFrame {
         if (phase == WhoopPhase.IDLE) {
             lastNowMs = nowMs
@@ -182,6 +225,7 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
             WhoopPhase.CARRY -> carryFrame(dtMs)
             WhoopPhase.FLY -> flyFrame(elapsed)
             WhoopPhase.RETURN -> returnFrame(elapsed)
+            WhoopPhase.BOOMERANG -> boomerangFrame(elapsed)
             WhoopPhase.IDLE -> WhoopFrame.HIDDEN
         }
         if (!base.visible) {
@@ -220,15 +264,28 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
 
     private fun snapFrame(elapsed: Long): WhoopFrame {
         val t = if (reducedMotion || timing.snapMs <= 0L) 1f else WhoopCurves.clamp01(elapsed.toFloat() / timing.snapMs)
-        val p = if (reducedMotion) 1f else WhoopCurves.easeOutBack(t)
+        // A spring, so the photo arrives in the hand with one hop instead of a dead stop.
+        val p = if (reducedMotion) 1f else WhoopCurves.spring(elapsed, timing.snapMs)
         curX = WhoopCurves.lerp(fromX, handX, p)
         curY = WhoopCurves.lerp(fromY, handY, p)
         if (t >= 1f) phase = WhoopPhase.CARRY
         val scale = WhoopCurves.lerp(1f, timing.liftScale * poseScale(), p)
         curScale = scale
         curPoseRot = poseRotation() * p
-        return WhoopFrame(WhoopPhase.SNAP, curX, curY, scale, curPoseRot, 1f, 0f, 1f, emptyList(), tiltX() * p, tiltY() * p)
+        // Squash and stretch: ahead of the spring the photo stretches, behind it squashes, area kept.
+        val (along, across) = if (reducedMotion) {
+            1f to 1f
+        } else {
+            Spring.squashStretch(1f + (p - WhoopCurves.clamp01(t)) * SNAP_SQUASH)
+        }
+        return WhoopFrame(
+            WhoopPhase.SNAP, curX, curY, scale, curPoseRot, along, snapDirectionDeg(), 1f, emptyList(),
+            tiltX() * p, tiltY() * p, across
+        )
     }
+
+    /** Direction from the photo's origin to the hand, so the squash lies along the travel. */
+    private fun snapDirectionDeg(): Float = atan2(handY - originY, handX - originX) * 180f / PI.toFloat()
 
     private fun carryFrame(dtMs: Long): WhoopFrame {
         val k = when {
@@ -293,6 +350,34 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         )
     }
 
+    /**
+     * Out along the throw, then back to the pick-up point and a short settle there. Reduced motion
+     * keeps it in place and only fades, like the other leaving phases.
+     */
+    private fun boomerangFrame(elapsed: Long): WhoopFrame {
+        if (reducedMotion) return fadeOut(WhoopPhase.BOOMERANG, elapsed)
+        if (elapsed >= timing.boomerangMs) {
+            phase = WhoopPhase.IDLE
+            return WhoopFrame.HIDDEN
+        }
+        val t = WhoopCurves.clamp01(elapsed.toFloat() / timing.boomerangMs)
+        // One arc out and back: sin goes 0 -> 1 -> 0 over the phase.
+        val out = sin(PI.toFloat() * t)
+        val dx = fromX - originX
+        val dy = fromY - originY
+        val len = max(1e-4f, hypot(dx, dy))
+        val reach = timing.boomerangReach * out
+        val settle = WhoopCurves.spring(elapsed, timing.boomerangMs)
+        val baseX = WhoopCurves.lerp(fromX, originX, settle)
+        val baseY = WhoopCurves.lerp(fromY, originY, settle)
+        val x = baseX + dx / len * reach
+        val y = baseY + dy / len * reach
+        val scale = WhoopCurves.lerp(fromScale, 1f, settle)
+        val spin = WhoopCurves.lerp(fromPoseRot, 0f, settle) + BOOMERANG_SPIN_DEG * out
+        val alpha = if (t < BOOMERANG_FADE_START) 1f else 1f - (t - BOOMERANG_FADE_START) / (1f - BOOMERANG_FADE_START)
+        return WhoopFrame(WhoopPhase.BOOMERANG, x, y, scale, spin, 1f, 0f, alpha, emptyList())
+    }
+
     /** Reduced motion: no travel, only a short fade where the photo was. */
     private fun fadeOut(which: WhoopPhase, elapsed: Long): WhoopFrame {
         if (elapsed >= timing.reducedFadeMs) {
@@ -328,6 +413,9 @@ class WhoopChoreographer(private val timing: WhoopTiming = WhoopTiming(), privat
         const val MAX_GHOSTS = 6
         const val TRAIL_ALPHA = 0.45f
         const val MAX_POSE_TURN_DEG = 180f
+        const val SNAP_SQUASH = 0.9f
+        const val BOOMERANG_SPIN_DEG = 28f
+        const val BOOMERANG_FADE_START = 0.82f
     }
 }
 
@@ -383,9 +471,11 @@ object WhoopLanding {
             return LandingFrame(WhoopCurves.lerp(timing.startX, timing.targetX, p), timing.targetY, scale, 0f, alpha, 0f, ghosts, false)
         }
         val u = WhoopCurves.clamp01((e - timing.flightMs).toFloat() / timing.impactMs)
-        val decay = 1f - u
-        val scale = 1f + (PEAK_SCALE - 1f) * decay * decay * cos(u * 2f * PI.toFloat())
-        val shake = SHAKE_AMPLITUDE * decay * sin(u * 6f * PI.toFloat())
+        // One hop: the spring overshoots once and settles, instead of shaking several times.
+        val hop = WhoopCurves.spring(e - timing.flightMs, timing.impactMs)
+        val rest = 1f - hop
+        val scale = 1f + (PEAK_SCALE - 1f) * rest
+        val shake = SHAKE_AMPLITUDE * rest
         return LandingFrame(timing.targetX, timing.targetY, scale, shake, 1f, u, emptyList(), u >= 1f)
     }
 }

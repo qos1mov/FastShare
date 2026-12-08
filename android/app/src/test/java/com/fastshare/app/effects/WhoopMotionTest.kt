@@ -131,7 +131,7 @@ class WhoopMotionTest {
     }
 
     @Test
-    fun landingStreaksInThenSettlesWithAShake() {
+    fun landingStreaksInThenSettlesWithOneHop() {
         val t = LandingTiming()
         val first = WhoopLanding.frame(0L)
         assertEquals(t.startX, first.x, 1e-4f)
@@ -142,8 +142,13 @@ class WhoopMotionTest {
         val hit = WhoopLanding.frame(t.flightMs)
         assertEquals(t.targetX, hit.x, 1e-4f)
         assertFalse(hit.settled)
-        val shaking = (1 until 20).any { kotlin.math.abs(WhoopLanding.frame(t.flightMs + it * 12L).shakeX) > 0.001f }
-        assertTrue(shaking)
+        // One hop: the first swing is visible, anything after it is an order of magnitude smaller.
+        val shakes = (0..20).map { WhoopLanding.frame(t.flightMs + it * 12L).shakeX }
+        assertTrue("expected a visible hop", shakes.first() > 0.001f)
+        val rest = shakes.drop(1).map { kotlin.math.abs(it) }
+        val afterFirstSwing = rest.dropWhile { it > 0.001f }
+        assertTrue("the hop must die out", afterFirstSwing.isNotEmpty())
+        assertTrue("second swing ${afterFirstSwing.max()} not damped", afterFirstSwing.max() < shakes.first() * 0.1f)
         val done = WhoopLanding.frame(t.flightMs + t.impactMs)
         assertTrue(done.settled)
         assertEquals(1f, done.scale, 1e-4f)

@@ -375,6 +375,7 @@ fun GalleryScreen() {
                         }
                     }
                     HandFlightOverlay(hand, pickedImage, Modifier.fillMaxSize())
+                    HandArrivalOverlay(hand, Modifier.fillMaxSize())
                 }
                 val picked = pickedImage
                 GalleryHandFooter(
