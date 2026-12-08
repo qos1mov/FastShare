@@ -190,3 +190,16 @@ Mutation spot-checks (each file backed up, mutated, restored, compared with cmp,
 ## Final run (Stages C-H)
 
 Backend: 241 unit + 7 integration passed; line 93.1%, branch 88.7%; bandit 0, pip-audit clean; migrations up/down on the test DB. Android: 351 tests, 0 failures/errors/skips; lint 0 errors, 0 warnings. Validator OK (259 files). Clean clone: backend 241 passed, Android 351 passed. Public smoke passed. Details: docs/REVIEW.md, docs/FINAL_REPORT.md.
+
+## Hand Mode preload: crypto layer (2026-12-07)
+
+Measured on nix. Baseline before this work at a53b6f1: backend 241 unit + 7 integration, bandit 0, repo_validate OK (261 files); Android 351 tests, 0 failures/errors/skips, lint 0 errors 0 warnings, GRADLE_EXIT=0 (log /tmp/fs-gradle-baseH.log).
+
+| Check | Result |
+| --- | --- |
+| `testDebugUnitTest --tests com.fastshare.app.preload.*` | GRADLE_EXIT=0; ContentCipherTest 9, KeyWrapTest 4, 0 failures/errors/skips; 0 Kotlin warnings |
+| Mutant: final-chunk flag removed from the nonce | killed (droppingTheLastChunkFails) |
+| Mutant: chunk counter removed from the nonce | killed (swappedChunksFail) |
+| Mutant: HPKE context ignored on wrap and unwrap | killed (aKeyWrappedForOnePreloadOrDeviceDoesNotOpenAnother) |
+
+Each mutant ran on a backed-up file restored by a trap; cmp equal afterwards and zero mutation markers left.

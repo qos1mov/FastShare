@@ -12,6 +12,7 @@ FastShare is licensed under the Apache License 2.0 (see LICENSE). It uses the co
 | OkHttp, Retrofit, Moshi (Square) | Apache-2.0 |
 | kotlinx.coroutines (JetBrains) | Apache-2.0 |
 | Coil | Apache-2.0 |
+| Google Tink (`tink-android` 1.24.0): HPKE key wrapping of preload content keys | Apache-2.0 |
 
 Test-only dependencies (JUnit, Robolectric, MockK, MockWebServer) are not shipped in the APK.
 

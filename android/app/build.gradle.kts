@@ -172,6 +172,9 @@ dependencies {
     // Image loading
     implementation("io.coil-kt:coil-compose:2.6.0")
 
+    // Preload encryption: HPKE key wrapping for one receiver (Apache-2.0).
+    implementation("com.google.crypto.tink:tink-android:1.24.0")
+
     // Testing
     testImplementation("junit:junit:4.13.2")
     testImplementation(composeBom)
