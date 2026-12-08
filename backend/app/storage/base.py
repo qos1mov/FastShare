@@ -25,6 +25,8 @@ class Device:
     revoked: bool = False
     # Tink HPKE public keyset (base64url), generated on the device; null until published.
     public_key: str | None = None
+    # SHA-256 (hex) of the device LAN TLS certificate; first pin wins, null until published.
+    tls_pin: str | None = None
 
 
 @dataclass
@@ -85,6 +87,7 @@ class DeviceRepo(Protocol):
     async def get(self, device_id: str) -> Device | None: ...
     async def revoke(self, device_id: str) -> None: ...
     async def set_public_key(self, device_id: str, public_key: str) -> bool: ...
+    async def set_tls_pin(self, device_id: str, tls_pin: str) -> bool: ...
 
 
 class TokenRepo(Protocol):

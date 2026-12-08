@@ -4,6 +4,7 @@
     "name": "Receiver",
     "online": true,
     "platform": "android",
-    "public_key": null
+    "public_key": null,
+    "tls_pin": null
   }
 ]

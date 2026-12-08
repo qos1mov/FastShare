@@ -60,6 +60,7 @@ devices_t = sa.Table(
     sa.Column("created_at", TZ, nullable=False),
     sa.Column("revoked", sa.Boolean, nullable=False, server_default=sa.false()),
     sa.Column("public_key", sa.String(1024), nullable=True),
+    sa.Column("tls_pin", sa.String(64), nullable=True),
 )
 
 tokens_t = sa.Table(
@@ -194,6 +195,21 @@ class PgDeviceRepo:
                 sa.or_(devices_t.c.public_key.is_(None), devices_t.c.public_key == public_key),
             )
             .values(public_key=public_key)
+            .returning(devices_t.c.device_id)
+        )
+        async with self._engine.begin() as conn:
+            row = (await conn.execute(stmt)).first()
+        return row is not None
+
+    async def set_tls_pin(self, device_id: str, tls_pin: str) -> bool:
+        """One conditional UPDATE: the first pin wins, the same pin again is a no-op."""
+        stmt = (
+            devices_t.update()
+            .where(
+                devices_t.c.device_id == device_id,
+                sa.or_(devices_t.c.tls_pin.is_(None), devices_t.c.tls_pin == tls_pin),
+            )
+            .values(tls_pin=tls_pin)
             .returning(devices_t.c.device_id)
         )
         async with self._engine.begin() as conn:

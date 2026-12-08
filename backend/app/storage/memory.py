@@ -56,6 +56,15 @@ class MemoryDeviceRepo:
             item.public_key = public_key
             return True
 
+    async def set_tls_pin(self, device_id: str, tls_pin: str) -> bool:
+        """First pin wins; the same pin again is allowed, a different one is not."""
+        async with self._lock:
+            item = self._items.get(device_id)
+            if item is None or item.tls_pin not in (None, tls_pin):
+                return False
+            item.tls_pin = tls_pin
+            return True
+
 
 class MemoryTokenRepo:
     def __init__(self) -> None:

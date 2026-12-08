@@ -52,6 +52,13 @@ class PeerDevice(BaseModel):
     online: bool
     # Pinned by peers on first sight; null until the device publishes one.
     public_key: str | None = None
+    # SHA-256 (hex) of the peer LAN TLS certificate, pinned by peers; null until published.
+    tls_pin: str | None = None
+
+
+class TlsPinRequest(BaseModel):
+    # SHA-256 of the DER certificate the device serves on the LAN, lowercase hex.
+    tls_pin: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class PublicKeyRequest(BaseModel):
@@ -132,6 +139,20 @@ async def create_pairing_code(auth: AuthDep, container: ContainerDep) -> Pairing
     return PairingCodeResponse(code=code, expires_at=expires_at)
 
 
+@router.put(
+    "/me/tls-pin",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses={409: {"description": "A different TLS pin is already published"}},
+)
+async def publish_tls_pin(body: TlsPinRequest, auth: AuthDep, container: ContainerDep) -> Response:
+    """Publishes the SHA-256 of the certificate this device serves for direct LAN preloads.
+    The first pin wins, like the public key, so a stolen token cannot redirect peers."""
+    if not await container.devices.set_tls_pin(auth.device_id, body.tls_pin):
+        raise HTTPException(status.HTTP_409_CONFLICT, "a different TLS pin is already published")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/pairing/claim", response_model=PairingClaimResponse)
 async def claim_pairing_code(body: PairingClaimRequest, auth: AuthDep, container: ContainerDep) -> PairingClaimResponse:
     # Counted before the code is looked up: a wrong guess costs the same as a real claim.
@@ -178,6 +199,7 @@ async def list_paired_devices(
                 platform=peer.platform,
                 online=await container.presence.is_online(peer.device_id),
                 public_key=peer.public_key,
+                tls_pin=peer.tls_pin,
             )
         )
     return result

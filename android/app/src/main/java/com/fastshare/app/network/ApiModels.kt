@@ -27,7 +27,9 @@ data class PeerDevice(
     val platform: String,
     val online: Boolean,
     // Tink HPKE public keyset (base64url) the peer published; null until it has one.
-    @Json(name = "public_key") val publicKey: String? = null
+    @Json(name = "public_key") val publicKey: String? = null,
+    // SHA-256 (hex) of the peer LAN TLS certificate; null until published.
+    @Json(name = "tls_pin") val tlsPin: String? = null
 )
 
 data class CreateTransferRequest(
