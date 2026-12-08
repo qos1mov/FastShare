@@ -47,9 +47,20 @@ async def cleanup_loop(container: Container, stop: asyncio.Event) -> None:
     while not stop.is_set():
         try:
             await cleanup_once(container)
+            await purge_preloads(container)
         except Exception:
             log.exception("cleanup pass failed")
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)
         except TimeoutError:
             pass
+
+
+async def purge_preloads(container: Container) -> int:
+    """Forget expired preloads and drop their ciphertext from the relay. Returns preloads purged."""
+    purged = 0
+    for item in await container.preloads.list_expired(container.now()):
+        await container.relay.drop_prefix(f"{item.preload_id}/")
+        await container.preloads.remove(item.preload_id)
+        purged += 1
+    return purged

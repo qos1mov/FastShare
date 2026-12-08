@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 from typing import Protocol
 
 from app.domain.transfer_state import TransferState
@@ -110,6 +111,41 @@ class TransferRepo(Protocol):
     async def consume_grant(self, grant_hash: str, now: datetime) -> DownloadGrant | None: ...
     async def list_held_for_target(self, target_device_id: str) -> list[Transfer]: ...
     async def list_offered_for_target(self, target_device_id: str) -> list[Transfer]: ...
+
+
+class PreloadState(StrEnum):
+    OPEN = "open"
+    CLAIMED = "claimed"
+    COMPLETED = "completed"
+    DISCARDED = "discarded"
+    EXPIRED = "expired"
+
+
+@dataclass
+class Preload:
+    """A speculative encrypted preload. The server never sees a usable key: each
+    recipient's entry in wrapped_keys is sealed to that recipient's public key."""
+
+    preload_id: str
+    source_device_id: str
+    mime_type: str
+    preview_size: int
+    full_size: int
+    state: PreloadState
+    created_at: datetime
+    expires_at: datetime
+    wrapped_keys: dict[str, str] = field(default_factory=dict)
+    claimed_by: str | None = None
+    # Fixed at creation: who may read, claim and be told to discard. wrapped_keys shrinks, this does not.
+    recipients: list[str] = field(default_factory=list)
+
+
+class PreloadRepo(Protocol):
+    async def add(self, preload: Preload) -> None: ...
+    async def get(self, preload_id: str) -> Preload | None: ...
+    async def update(self, preload_id: str, mutate: Callable[[Preload], None]) -> Preload: ...
+    async def list_expired(self, now: datetime) -> list[Preload]: ...
+    async def remove(self, preload_id: str) -> None: ...
 
 
 class PresenceStore(Protocol):

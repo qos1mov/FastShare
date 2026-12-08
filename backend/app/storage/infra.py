@@ -27,8 +27,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from app.config import BlobBackend, Settings
 from app.domain.transfer_state import TransferState
 from app.ratelimit import TokenBucketLimiter
+from app.relay import Relay
 from app.storage.base import Device, DownloadGrant, NotFound, PairingCode, TokenRecord, Transfer
-from app.storage.memory import LocalBlobStore, MemoryPresenceStore
+from app.storage.memory import LocalBlobStore, MemoryPreloadRepo, MemoryPresenceStore
 
 if TYPE_CHECKING:
     from app.container import Container
@@ -457,6 +458,8 @@ def build_infra_container(settings: Settings) -> Container:
         register_global_limiter=TokenBucketLimiter(settings.register_rate_global_per_minute, time.monotonic),
         transfer_device_limiter=TokenBucketLimiter(settings.transfer_rate_per_device_per_minute, time.monotonic),
         pairing_claim_limiter=TokenBucketLimiter(settings.pairing_claim_rate_per_device_per_minute, time.monotonic),
+        preloads=MemoryPreloadRepo(),
+        relay=Relay(settings.preload_relay_max_bytes),
         closers=closers,
         db_ping=db_ping,
     )

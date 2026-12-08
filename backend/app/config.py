@@ -81,6 +81,14 @@ class Settings(BaseSettings):
     ws_ping_timeout_seconds: float = Field(default=20.0, gt=0)
     gesture_correlation_window_seconds: float = Field(default=8.0, gt=0)
 
+    # Hand Mode speculative preloads: ciphertext lives only in process memory for this long.
+    preload_ttl_seconds: int = Field(default=60, gt=0)
+    preload_max_recipients: int = Field(default=8, gt=0)
+    # Sum of ciphertext bytes held by the relay across all live preloads.
+    preload_relay_max_bytes: int = Field(default=256 * 1024 * 1024, gt=0)
+    # A reader waiting for the next chunk gives up after this long without progress.
+    preload_read_idle_seconds: float = Field(default=15.0, gt=0)
+
     # Update metadata served by /api/v1/app/version.
     app_latest_version_code: int = 1
     app_latest_version_name: str = "0.1.0"

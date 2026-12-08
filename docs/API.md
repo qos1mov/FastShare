@@ -1,6 +1,6 @@
 # FastShare API (v1)
 
-This file lists every route exposed by `backend/app`. It was checked against the live `/openapi.json` (23 operations) on 2026-12-05. The WebSocket route is not part of OpenAPI and is documented from `backend/app/api/v1/ws.py`.
+This file lists every route exposed by `backend/app`. It was checked against the live `/openapi.json` (29 operations) on 2026-12-08. The WebSocket route is not part of OpenAPI and is documented from `backend/app/api/v1/ws.py`.
 
 Base URL: `https://<host>/` (release builds take it from `FASTSHARE_PROD_URL`; debug builds use `fastshareLocalUrl`, default `http://127.0.0.1:8000/`, reached from an emulator or USB phone with `adb reverse tcp:8000 tcp:8000`).
 
@@ -93,3 +93,18 @@ Authentication runs first, so a call without a valid token gets `401` and is not
 - Transfer offers take the source from the authenticated session; forged offers and offers from the receiver are refused.
 - When an upload finishes and the transfer becomes `offered`, the server pushes a `transfer_offer` frame to the connected receiver. A receiver that was offline gets the same offers from `GET /api/v1/transfers/incoming` after it reconnects.
 - When the source reports `hand-left` for a held transfer, the server pushes `transfer_incoming` (`transfer_id`, `source_device_id`, `window_seconds`) to the connected receiver, which then acts as the receiving side until the window ends.
+
+## Preloads (Hand Mode)
+
+Speculative encrypted preloads. The source pushes one AES-256-GCM ciphertext to every online paired device while the hand is still closing; each recipient key in `wrapped_keys` is sealed (HPKE) to that recipient's published public key, so the server never holds a usable key. Preloads live in process memory only for `preload_ttl_seconds` (60 s); parts are streamed through an in-memory relay so a receiver reads while the source still uploads. Non-participants get `404`.
+
+| Method | Path | Auth | Request | Response |
+|--------|------|------|---------|----------|
+| POST | `/api/v1/preloads` | auth | `PreloadCreate`: `mime_type`, `preview_size`, `full_size`, `wrapped_keys` (paired recipients with a public key, at most `preload_max_recipients`) | `201` `PreloadCreated`: `preload_id`, `recipients`, `expires_at`; sends `preload_offer` to each recipient |
+| PUT | `/api/v1/preloads/{preload_id}/parts/{part}` | auth (source) | ciphertext stream, `part` is `preview` or `full`, exact declared size | `204`; `409` closed or already uploaded, `422` size mismatch, `503` relay full |
+| GET | `/api/v1/preloads/{preload_id}/parts/{part}` | auth (recipient) | none | ciphertext stream, already-written chunks first; `410` when discarded or completed |
+| POST | `/api/v1/preloads/{preload_id}/claim` | auth (recipient) | none | `PreloadClaimed`: `preload_id`, `source_device_id`, `wrapped_key`; first claim wins, others get `409` and a `preload_discard` frame |
+| POST | `/api/v1/preloads/{preload_id}/discard` | auth (source) | none | `204`; relay copy dropped, recipients get `preload_discard` |
+| POST | `/api/v1/preloads/{preload_id}/result` | auth (winner) | `PreloadResult`: `saved` | `204`; source gets `preload_saved` or `preload_failed` (boomerang) |
+
+WebSocket frames sent by these routes: `preload_offer`, `preload_discard` (`reason`: `claimed` or `released`), `preload_claimed`, `preload_saved`, `preload_failed`.

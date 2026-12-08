@@ -20,6 +20,7 @@ from app.storage.base import (
     DownloadGrant,
     NotFound,
     PairingCode,
+    Preload,
     TokenRecord,
     Transfer,
 )
@@ -102,6 +103,38 @@ class MemoryPairingRepo:
 
     async def peers(self, device_id: str) -> list[str]:
         return sorted(next(iter(p - {device_id})) for p in self._pairs if device_id in p)
+
+
+class MemoryPreloadRepo:
+    def __init__(self) -> None:
+        self._items: dict[str, Preload] = {}
+        self._lock = asyncio.Lock()
+
+    async def add(self, preload: Preload) -> None:
+        async with self._lock:
+            self._items[preload.preload_id] = copy.deepcopy(preload)
+
+    async def get(self, preload_id: str) -> Preload | None:
+        item = self._items.get(preload_id)
+        return copy.deepcopy(item) if item else None
+
+    async def update(self, preload_id: str, mutate: Callable[[Preload], None]) -> Preload:
+        async with self._lock:
+            item = self._items.get(preload_id)
+            if item is None:
+                raise NotFound(preload_id)
+            working = copy.deepcopy(item)
+            mutate(working)
+            # Only commit when the mutation did not raise.
+            self._items[preload_id] = working
+            return copy.deepcopy(working)
+
+    async def list_expired(self, now: datetime) -> list[Preload]:
+        return [copy.deepcopy(p) for p in self._items.values() if p.expires_at <= now]
+
+    async def remove(self, preload_id: str) -> None:
+        async with self._lock:
+            self._items.pop(preload_id, None)
 
 
 class MemoryTransferRepo:

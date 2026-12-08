@@ -217,3 +217,22 @@ Measured on nix after the last change of this step.
 | Contract fixture device_list.json | only `public_key: null` added; Android network.* and drop.* tests 76 passed, 0 failures/skips |
 | Mutant: memory repo lets a second key replace the first | killed (test_a_different_key_cannot_replace_the_first, 204 == 409) |
 | Mutant: PostgreSQL UPDATE without the first-key condition | killed (test_pg_public_key_first_wins); a first attempt selected no test and was not counted |
+
+## Hand Mode preload: backend fan-out, streaming relay, first claim wins (2026-12-08)
+
+Measured on nix after the last change of this step. Preloads live in process memory only (single uvicorn worker), so no Alembic migration is needed for them (migration 0004: NOT APPLICABLE).
+
+| Check | Result |
+| --- | --- |
+| Backend ruff format / ruff check / mypy app (25 files) / bandit | clean |
+| Backend pytest unit | 261 passed, 9 deselected (+8 test_preloads, +7 test_relay) |
+| Backend pytest -m integration | 9 passed |
+| docs/API.md vs /openapi.json | 29 operations, contract tests pass |
+| repo_validate | OK, 268 tracked files |
+| Mutant: claim accepted when preload is not open | killed (test_first_claim_wins_and_others_discard) |
+| Mutant: losing recipients' wrapped keys kept after claim | killed (test_server_forgets_losing_keys_and_never_holds_plain_key) |
+| Mutant: non-recipient allowed to read/claim | killed (test_first_claim_wins_and_others_discard, 409 == 404) |
+| Mutant: TTL purge keeps relay ciphertext | killed (test_ttl_purge_forgets_preload, 4 == 0) |
+| Mutant: relay reader waits for the whole upload | killed (test_reader_gets_chunks_before_the_upload_ends) |
+
+Each mutant ran on a backed-up file restored by a trap; cmp equal afterwards and zero mutation markers left.

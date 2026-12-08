@@ -9,11 +9,21 @@ from datetime import UTC, datetime
 
 from app.config import BlobBackend, Settings
 from app.ratelimit import TokenBucketLimiter
-from app.storage.base import BlobStore, DeviceRepo, PairingRepo, PresenceStore, TokenRepo, TransferRepo
+from app.relay import Relay
+from app.storage.base import (
+    BlobStore,
+    DeviceRepo,
+    PairingRepo,
+    PreloadRepo,
+    PresenceStore,
+    TokenRepo,
+    TransferRepo,
+)
 from app.storage.memory import (
     LocalBlobStore,
     MemoryDeviceRepo,
     MemoryPairingRepo,
+    MemoryPreloadRepo,
     MemoryPresenceStore,
     MemoryTokenRepo,
     MemoryTransferRepo,
@@ -37,6 +47,8 @@ class Container:
     register_global_limiter: TokenBucketLimiter
     transfer_device_limiter: TokenBucketLimiter
     pairing_claim_limiter: TokenBucketLimiter
+    preloads: PreloadRepo
+    relay: Relay
     now: Callable[[], datetime] = _utcnow
     monotonic: Callable[[], float] = time.monotonic
     closers: list[Callable[[], object]] = field(default_factory=list)
@@ -62,6 +74,8 @@ def build_memory_container(
         register_global_limiter=TokenBucketLimiter(settings.register_rate_global_per_minute, monotonic),
         transfer_device_limiter=TokenBucketLimiter(settings.transfer_rate_per_device_per_minute, monotonic),
         pairing_claim_limiter=TokenBucketLimiter(settings.pairing_claim_rate_per_device_per_minute, monotonic),
+        preloads=MemoryPreloadRepo(),
+        relay=Relay(settings.preload_relay_max_bytes),
         now=now,
         monotonic=monotonic,
     )

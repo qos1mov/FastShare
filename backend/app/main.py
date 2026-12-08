@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1 import app_version, devices, transfers, ws
+from app.api.v1 import app_version, devices, preloads, transfers, ws
 from app.cleanup import cleanup_loop
 from app.config import Profile, Settings, get_settings
 from app.container import Container, build_container
@@ -89,6 +89,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
 
     app.include_router(devices.router)
     app.include_router(transfers.router)
+    app.include_router(preloads.router)
     app.include_router(app_version.router)
     app.include_router(ws.router)
 
