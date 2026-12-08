@@ -34,6 +34,7 @@ Every mitigation below names the test that proves it. Backend tests live in `bac
 | Secrets or keystores committed | CI fails on key headers, tokens, password literals and keystore files | `test_repo_validate.py::test_secret_patterns_trigger`, `test_keystore_files_trigger`, `test_password_literal_in_kts_triggers`; contract fixtures: `test_contract.py::test_fixtures_hold_no_secrets` |
 | Release pointing at a placeholder server | `-PfastshareRequireProdUrl=true` fails the build on `https://fastshare.invalid/`; the release job requires `FASTSHARE_PROD_URL` | No unit test; verified by running the build (see `docs/TESTING.md`) |
 | Man-in-the-middle | Release base URL must be https (build-time check) | No unit test; certificate pinning is not implemented |
+| Man-in-the-middle on the direct Wi-Fi path | Mutual TLS between paired phones; each side accepts only the certificate whose SHA-256 the backend published for that peer (`tls_pin`, first pin wins); an unknown or wrong pin fails the handshake before any byte, and the photo bytes are still the sealed preload ciphertext checked by SHA-256 | `lan/PinnedTlsTest`, `lan/LanPartTransferTest` (wrong pin and unpaired client refused; two mutants killed), `lan/LanKeyManagerTest`; a real Keystore key on two phones NOT VERIFIED |
 | Camera privacy | Frames processed on device only; camera runs only in Hand Mode | Design only; Not verified on a device |
 
 ## Release signing

@@ -41,10 +41,10 @@ With `FASTSHARE_APP_RELEASE_DIR` and an https `FASTSHARE_PUBLIC_BASE_URL` set, t
 | POST | `/api/v1/devices/me/rotate` | auth | none | `TokenResponse` (the old token stops working) |
 | POST | `/api/v1/devices/me/revoke` | auth | none | 204 |
 | PUT | `/api/v1/devices/me/public-key` | auth | `PublicKeyRequest`: `public_key` (Tink HPKE public keyset, base64url, 16-1024 chars) | 204; 409 when a different key is already published (the first key wins) |
-| PUT | `/api/v1/devices/me/tls-pin` | auth | `PublicKeyRequest`: `public_key` (Tink HPKE public keyset, base64url, 16-1024 chars) | Publish the SHA-256 (lowercase hex) of this device LAN TLS certificate; first pin wins, same pin again 204, a different one 409. |
+| PUT | `/api/v1/devices/me/tls-pin` | auth | `TlsPinRequest`: `tls_pin` (SHA-256 of the DER certificate this device serves on the LAN, 64 lowercase hex, `^[0-9a-f]{64}$`) | 204; the same pin again 204; 409 when a different pin is already set (the first pin wins) |
 | POST | `/api/v1/devices/pairing/code` | auth | none | 201 `PairingCodeResponse`: `code`, `expires_at` |
 | POST | `/api/v1/devices/pairing/claim` | auth | `PairingClaimRequest`: `code` | `PairingClaimResponse`: `peer_device_id` |
-| GET | `/api/v1/devices` | auth | query `limit` (1-200, default 100), `after` (last `device_id` of the previous page); ordered by `device_id` | list of `PeerDevice`: `device_id`, `name`, `platform`, `online`, `public_key` (null until published; paired devices only) |
+| GET | `/api/v1/devices` | auth | query `limit` (1-200, default 100), `after` (last `device_id` of the previous page); ordered by `device_id` | list of `PeerDevice`: `device_id`, `name`, `platform`, `online`, `public_key`, `tls_pin` (each null until published; paired devices only) |
 
 ## Transfers
 
