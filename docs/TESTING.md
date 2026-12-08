@@ -261,3 +261,11 @@ The plaintext SHA-256 values travel inside the HPKE-sealed key bundle, so the se
 | Mutant: cache kept after the drop | killed (verifiedPhotoIsSavedAndTheCacheIsWiped) |
 
 The photo is published only after the decrypted bytes match the sealed SHA-256; any failure discards the pending entry and reports saved=false (boomerang). Mutants ran on a backed-up file restored by a trap; cmp equal, zero markers left.
+
+## Hand Mode preload: Android API client (2026-12-08)
+
+| Check | Result |
+| --- | --- |
+| `testDebugUnitTest` (all) | GRADLE_EXIT=0; 57 result files, 375 tests, 0 failures/errors/skips; ktlintFormat clean |
+
+Seven Retrofit endpoints mirror backend/app/api/v1/preloads.py and PUT /devices/me/public-key. The public key must be base64url without padding (the server pattern rejects '='). The test stub UnsupportedApi fails on every new endpoint so an unexpected call fails a test.

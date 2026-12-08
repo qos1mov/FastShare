@@ -11,6 +11,11 @@ import com.fastshare.app.network.PairingClaimRequest
 import com.fastshare.app.network.PairingClaimResponse
 import com.fastshare.app.network.PairingCodeResponse
 import com.fastshare.app.network.PeerDevice
+import com.fastshare.app.network.PreloadClaimed
+import com.fastshare.app.network.PreloadCreateRequest
+import com.fastshare.app.network.PreloadCreated
+import com.fastshare.app.network.PreloadResultRequest
+import com.fastshare.app.network.PublicKeyRequest
 import com.fastshare.app.network.RegisterRequest
 import com.fastshare.app.network.ReleaseResponse
 import com.fastshare.app.network.TokenResponse
@@ -62,4 +67,18 @@ object UnsupportedApi : FastShareApi {
     override suspend fun incoming(): IncomingList = fail("incoming")
 
     override suspend fun appVersion(): AppVersionInfo = fail("appVersion")
+
+    override suspend fun publishPublicKey(body: PublicKeyRequest) = fail("publishPublicKey")
+
+    override suspend fun createPreload(body: PreloadCreateRequest): PreloadCreated = fail("createPreload")
+
+    override suspend fun uploadPreloadPart(preloadId: String, part: String, content: RequestBody) = fail("uploadPreloadPart")
+
+    override suspend fun downloadPreloadPart(preloadId: String, part: String): ResponseBody = fail("downloadPreloadPart")
+
+    override suspend fun claimPreload(preloadId: String): PreloadClaimed = fail("claimPreload")
+
+    override suspend fun discardPreload(preloadId: String) = fail("discardPreload")
+
+    override suspend fun reportPreloadResult(preloadId: String, body: PreloadResultRequest) = fail("reportPreloadResult")
 }

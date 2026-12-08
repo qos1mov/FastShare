@@ -99,3 +99,28 @@ data class WsServerFrame(
     val reason: String? = null,
     @Json(name = "expires_at") val expiresAt: String? = null
 )
+
+/** Body of PUT /api/v1/devices/me/public-key. Base64url WITHOUT padding: the server rejects '='. */
+data class PublicKeyRequest(@Json(name = "public_key") val publicKey: String)
+
+/** Body of POST /api/v1/preloads: one HPKE-sealed key bundle per recipient device id. */
+data class PreloadCreateRequest(
+    @Json(name = "mime_type") val mimeType: String,
+    @Json(name = "preview_size") val previewSize: Long,
+    @Json(name = "full_size") val fullSize: Long,
+    @Json(name = "wrapped_keys") val wrappedKeys: Map<String, String>
+)
+
+data class PreloadCreated(
+    @Json(name = "preload_id") val preloadId: String,
+    val recipients: List<String>,
+    @Json(name = "expires_at") val expiresAt: String
+)
+
+data class PreloadClaimed(
+    @Json(name = "preload_id") val preloadId: String,
+    @Json(name = "source_device_id") val sourceDeviceId: String,
+    @Json(name = "wrapped_key") val wrappedKey: String
+)
+
+data class PreloadResultRequest(val saved: Boolean)

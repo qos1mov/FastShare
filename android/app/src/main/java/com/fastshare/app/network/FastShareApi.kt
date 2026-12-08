@@ -76,6 +76,29 @@ interface FastShareApi {
     @GET("api/v1/transfers/incoming")
     suspend fun incoming(): IncomingList
 
+    @PUT("api/v1/devices/me/public-key")
+    suspend fun publishPublicKey(@Body body: PublicKeyRequest)
+
+    @POST("api/v1/preloads")
+    suspend fun createPreload(@Body body: PreloadCreateRequest): PreloadCreated
+
+    @PUT("api/v1/preloads/{id}/parts/{part}")
+    suspend fun uploadPreloadPart(@Path("id") preloadId: String, @Path("part") part: String, @Body content: RequestBody)
+
+    /** Streams while the source is still uploading; never buffered whole. */
+    @Streaming
+    @GET("api/v1/preloads/{id}/parts/{part}")
+    suspend fun downloadPreloadPart(@Path("id") preloadId: String, @Path("part") part: String): ResponseBody
+
+    @POST("api/v1/preloads/{id}/claim")
+    suspend fun claimPreload(@Path("id") preloadId: String): PreloadClaimed
+
+    @POST("api/v1/preloads/{id}/discard")
+    suspend fun discardPreload(@Path("id") preloadId: String)
+
+    @POST("api/v1/preloads/{id}/result")
+    suspend fun reportPreloadResult(@Path("id") preloadId: String, @Body body: PreloadResultRequest)
+
     @GET("api/v1/app/version")
     suspend fun appVersion(): AppVersionInfo
 }
