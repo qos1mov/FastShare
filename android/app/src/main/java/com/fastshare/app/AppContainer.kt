@@ -125,7 +125,10 @@ class AppContainer(context: Context) {
     val preloadInbox: PreloadInbox = PreloadInbox(
         appScope,
         sink = { preloadReceiver },
-        onFailure = { id, _ -> preloadCache.discard(id) }
+        onFailure = { id, e ->
+            preloadCache.discard(id)
+            android.util.Log.w("FastShare", "preload pull failed, copy wiped", e)
+        }
     )
 
     /**
@@ -144,9 +147,17 @@ class AppContainer(context: Context) {
                 throw e
             } catch (e: Exception) {
                 preloadReady.value = false
+                android.util.Log.w("FastShare", "public key not published, retried on next start", e)
             }
         }
     }
+
+    /** Foreground TTL purge of the hidden preload cache (started in onStart, stopped in onStop). */
+    val preloadJanitor = com.fastshare.app.preload.PreloadJanitor(
+        appScope,
+        purge = preloadCache::purgeExpired,
+        onError = { android.util.Log.w("FastShare", "preload purge failed", it) }
+    )
 
     val gallery: GalleryRepository = GalleryRepository(appContext)
 
