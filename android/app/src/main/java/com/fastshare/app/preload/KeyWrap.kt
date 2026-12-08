@@ -2,11 +2,13 @@ package com.fastshare.app.preload
 
 import com.google.crypto.tink.HybridDecrypt
 import com.google.crypto.tink.HybridEncrypt
+import com.google.crypto.tink.KeyTemplate
 import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.TinkProtoKeysetFormat
 import com.google.crypto.tink.hybrid.HpkeParameters
 import com.google.crypto.tink.hybrid.HybridConfig
+import java.util.Base64
 
 /**
  * Wraps a preload content key for exactly one receiver with HPKE
@@ -29,6 +31,12 @@ object KeyWrap {
             .setKdfId(HpkeParameters.KdfId.HKDF_SHA256)
             .setAeadId(HpkeParameters.AeadId.AES_256_GCM)
             .build()
+
+    /** Template for a stored keyset (AndroidKeysetManager) with the same HPKE parameters. */
+    fun keyTemplate(): KeyTemplate = KeyTemplate.createFrom(parameters)
+
+    /** Base64url WITHOUT padding: the server's public_key pattern rejects '='. */
+    fun encodePublicKey(publicKey: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(publicKey)
 
     /** A new private keyset; it never leaves the device that generated it. */
     fun newKeyPair(): KeysetHandle = KeysetHandle.generateNew(parameters, RegistryConfiguration.get())

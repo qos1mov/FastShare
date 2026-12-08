@@ -269,3 +269,13 @@ The photo is published only after the decrypted bytes match the sealed SHA-256; 
 | `testDebugUnitTest` (all) | GRADLE_EXIT=0; 57 result files, 375 tests, 0 failures/errors/skips; ktlintFormat clean |
 
 Seven Retrofit endpoints mirror backend/app/api/v1/preloads.py and PUT /devices/me/public-key. The public key must be base64url without padding (the server pattern rejects '='). The test stub UnsupportedApi fails on every new endpoint so an unexpected call fails a test.
+
+## Hand Mode preload: device HPKE keyset (2026-12-08)
+
+| Check | Result |
+| --- | --- |
+| `testDebugUnitTest --tests preload.* --tests device.*` | GRADLE_EXIT=0; 27 tests, 0 failures/errors/skips (+3 DeviceKeysTest); ktlintFormat clean |
+| Mutant: public key encoded with padding | killed (publishedKeyMatchesTheServerPattern) |
+| Mutant: keyset reloaded on every access | killed (keysetIsLoadedOnceAndStable) |
+
+AndroidDeviceKeyset (AndroidKeysetManager with an Android Keystore master key) cannot run under Robolectric: NOT VERIFIED until a phone run. Mutants ran on backed-up files restored by a trap; cmp equal, zero markers left.
