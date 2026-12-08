@@ -28,8 +28,17 @@ from app.config import BlobBackend, Settings
 from app.domain.transfer_state import TransferState
 from app.ratelimit import TokenBucketLimiter
 from app.relay import Relay
-from app.storage.base import Device, DownloadGrant, NotFound, PairingCode, TokenRecord, Transfer
-from app.storage.memory import LocalBlobStore, MemoryPreloadRepo, MemoryPresenceStore
+from app.storage.base import (
+    Device,
+    DownloadGrant,
+    NotFound,
+    PairingCode,
+    Preload,
+    PreloadState,
+    TokenRecord,
+    Transfer,
+)
+from app.storage.memory import LocalBlobStore, MemoryPresenceStore
 
 if TYPE_CHECKING:
     from app.container import Container
@@ -101,6 +110,23 @@ transfers_t = sa.Table(
     sa.Column("held", sa.Boolean, nullable=False, server_default=sa.false()),
     sa.Column("hand_left_at", TZ, nullable=True),
     sa.UniqueConstraint("source_device_id", "idempotency_key", name="transfers_idempotency"),
+)
+
+preloads_t = sa.Table(
+    "preloads",
+    metadata,
+    sa.Column("preload_id", sa.String(64), primary_key=True),
+    sa.Column("source_device_id", sa.String(64), nullable=False, index=True),
+    sa.Column("mime_type", sa.String(64), nullable=False),
+    sa.Column("preview_size", sa.BigInteger, nullable=False),
+    sa.Column("full_size", sa.BigInteger, nullable=False),
+    sa.Column("state", sa.String(16), nullable=False),
+    sa.Column("created_at", TZ, nullable=False),
+    sa.Column("expires_at", TZ, nullable=False, index=True),
+    # Each value is sealed to one recipient's public key; the server cannot open it.
+    sa.Column("wrapped_keys", sa.JSON, nullable=False),
+    sa.Column("claimed_by", sa.String(64), nullable=True),
+    sa.Column("recipients", sa.JSON, nullable=False),
 )
 
 grants_t = sa.Table(
@@ -423,6 +449,61 @@ class S3BlobStore:
             return False
 
 
+def _preload(row: Any) -> Preload:
+    data = dict(row._mapping)
+    data["state"] = PreloadState(data["state"])
+    data["wrapped_keys"] = dict(data["wrapped_keys"])
+    data["recipients"] = list(data["recipients"])
+    return Preload(**data)
+
+
+def _preload_values(p: Preload) -> dict[str, Any]:
+    values = {f.name: getattr(p, f.name) for f in fields(Preload)}
+    values["state"] = p.state.value
+    return values
+
+
+class PgPreloadRepo:
+    """Durable preload metadata. update() locks the row (SELECT ... FOR UPDATE), so
+    concurrent claims from any worker are serialised and only the first wins."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def add(self, preload: Preload) -> None:
+        async with self._engine.begin() as conn:
+            await conn.execute(preloads_t.insert().values(**_preload_values(preload)))
+
+    async def get(self, preload_id: str) -> Preload | None:
+        async with self._engine.connect() as conn:
+            row = (await conn.execute(sa.select(preloads_t).where(preloads_t.c.preload_id == preload_id))).first()
+        return _preload(row) if row else None
+
+    async def update(self, preload_id: str, mutate: Callable[[Preload], None]) -> Preload:
+        async with self._engine.begin() as conn:
+            row = (
+                await conn.execute(sa.select(preloads_t).where(preloads_t.c.preload_id == preload_id).with_for_update())
+            ).first()
+            if row is None:
+                raise NotFound(preload_id)
+            working = _preload(row)
+            # A raising mutation rolls the whole transaction back.
+            mutate(working)
+            values = _preload_values(working)
+            values.pop("preload_id")
+            await conn.execute(preloads_t.update().where(preloads_t.c.preload_id == preload_id).values(**values))
+        return working
+
+    async def list_expired(self, now: datetime) -> list[Preload]:
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(sa.select(preloads_t).where(preloads_t.c.expires_at <= now))).all()
+        return [_preload(r) for r in rows]
+
+    async def remove(self, preload_id: str) -> None:
+        async with self._engine.begin() as conn:
+            await conn.execute(preloads_t.delete().where(preloads_t.c.preload_id == preload_id))
+
+
 def build_infra_container(settings: Settings) -> Container:
     from app.container import Container
 
@@ -458,7 +539,7 @@ def build_infra_container(settings: Settings) -> Container:
         register_global_limiter=TokenBucketLimiter(settings.register_rate_global_per_minute, time.monotonic),
         transfer_device_limiter=TokenBucketLimiter(settings.transfer_rate_per_device_per_minute, time.monotonic),
         pairing_claim_limiter=TokenBucketLimiter(settings.pairing_claim_rate_per_device_per_minute, time.monotonic),
-        preloads=MemoryPreloadRepo(),
+        preloads=PgPreloadRepo(engine),
         relay=Relay(settings.preload_relay_max_bytes),
         closers=closers,
         db_ping=db_ping,

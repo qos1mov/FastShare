@@ -288,3 +288,4 @@ AndroidDeviceKeyset (AndroidKeysetManager with an Android Keystore master key) c
 | Mutant: discard does not wipe | killed (discardWipesTheCopy) |
 | Mutant: pull failure swallowed | killed (failedPullIsReportedNotDropped) |
 | Mutant: discard does not stop a running pull | first survived; test strengthened, then killed (discardWaitsForARunningPullBeforeWiping) |
+| Durable preloads (`PgPreloadRepo`, migration 0004) | integration 14 passed (5 in `test_integration_preloads.py`); alembic upgrade/downgrade/upgrade OK, head 0004; mutant removing `with_for_update()` killed 3/3 by `test_pg_update_waits_for_a_claim_held_by_another_worker` (deterministic: a second connection holds the row lock and claims first) |
