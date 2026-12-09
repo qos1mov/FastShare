@@ -3,4 +3,11 @@
     <style name="Theme.FastShare" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
     </style>
+
+    <!-- System splash (Android 12+, backported): the logo on black, handed over to the animated BrandSplash. -->
+    <style name="Theme.FastShare.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@android:color/black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.FastShare</item>
+    </style>
 </resources>
