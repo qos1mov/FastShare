@@ -92,6 +92,7 @@ fun WhoopOverlay(
     val ringBrush = remember(effectsProfile.enableShader, ringColor) {
         createRingBrushOrNull(effectsProfile.enableShader, ringColor)
     }
+    val ringWarmup = remember(ringBrush) { ShaderWarmup() }
 
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current.density
@@ -129,6 +130,7 @@ fun WhoopOverlay(
                 .fillMaxSize()
                 .drawBehind {
                     frameTick.longValue
+                    warmRingShader(ringWarmup, ringBrush)
                     if (!enableRing || !frame.visible || frame.ringAlpha <= MIN_VISIBLE_ALPHA) return@drawBehind
                     val cx = frame.x * w + frame.handOffsetXDp * density
                     val cy = frame.y * h + frame.handOffsetYDp * density

@@ -110,6 +110,7 @@ fun LandingOverlay(
     val ringBrush = remember(effectsProfile.enableShader, ringColor) {
         createRingBrushOrNull(effectsProfile.enableShader, ringColor)
     }
+    val ringWarmup = remember(ringBrush) { ShaderWarmup() }
 
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current.density
@@ -127,6 +128,7 @@ fun LandingOverlay(
                     .fillMaxSize()
                     .drawBehind {
                         val tick = frameTick.longValue
+                        warmRingShader(ringWarmup, ringBrush)
                         if (tick <= 0L || !enableRing || frame.ringAlpha <= MIN_VISIBLE_ALPHA) return@drawBehind
                         val cx = frame.x * w
                         val cy = (frame.y + frame.hopY) * h

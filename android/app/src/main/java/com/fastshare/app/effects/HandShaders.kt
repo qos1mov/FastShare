@@ -3,11 +3,13 @@ package com.fastshare.app.effects
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import kotlin.math.roundToInt
 
 /**
@@ -70,6 +72,30 @@ class AgslRingBrush(private val color: Color) {
             }
         """
     }
+}
+
+/**
+ * One-shot flag for warming the ring shader: the overlay draws it once, fully transparent, on its
+ * first frame so the GPU pipeline is compiled before the grab instead of stalling the grab frame.
+ */
+class ShaderWarmup {
+    var warmed: Boolean = false
+        private set
+
+    /** True exactly once, the first time it is asked. */
+    fun shouldWarm(): Boolean {
+        if (warmed) return false
+        warmed = true
+        return true
+    }
+}
+
+/** Draws [ringBrush] once, fully transparent, so its AGSL pipeline compiles before the grab frame. */
+fun DrawScope.warmRingShader(warmup: ShaderWarmup, ringBrush: Any?) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || ringBrush !is AgslRingBrush) return
+    if (!warmup.shouldWarm()) return
+    ringBrush.update(0f, 0f, 1f, 1f, 0f)
+    drawCircle(brush = ringBrush.brush, radius = 1f, center = Offset.Zero)
 }
 
 /** Safely pre-compiles [AgslRingBrush] when API 33+ and [enabled]; returns null otherwise. */
