@@ -10,6 +10,8 @@ FastShare lets you pick up a photo on one phone with an on-device hand gesture a
 
 Signed APKs are published on the [Releases page](https://github.com/qos1mov/FastShare/releases) by the `release` job on every push to `main` (see `docs/RELEASE.md`). Verify a download with the `.sha256` file next to it.
 
+Direct, always-latest APK: https://github.com/qos1mov/FastShare/releases/latest/download/FastShare.apk
+
 ## Repository
 
 https://github.com/qos1mov/FastShare

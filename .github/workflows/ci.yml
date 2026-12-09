@@ -555,6 +555,8 @@ jobs:
           mkdir -p dist
           cp android/app/build/outputs/apk/release/app-release.apk "dist/FastShare-${VERSION_NAME}.apk"
           (cd dist && sha256sum "FastShare-${VERSION_NAME}.apk" > "FastShare-${VERSION_NAME}.apk.sha256" && cat "FastShare-${VERSION_NAME}.apk.sha256")
+          # Stable name so /releases/latest/download/FastShare.apk always works.
+          cp "dist/FastShare-${VERSION_NAME}.apk" dist/FastShare.apk
       - name: Publish GitHub Release
         if: steps.version.outputs.exists == 'false'
         env:
@@ -565,6 +567,7 @@ jobs:
           gh release create "$TAG" \
             "dist/FastShare-${VERSION_NAME}.apk" \
             "dist/FastShare-${VERSION_NAME}.apk.sha256" \
+            "dist/FastShare.apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "FastShare ${VERSION_NAME}" \
