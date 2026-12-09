@@ -12,9 +12,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,17 +26,20 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
+import coil.imageLoader
 import coil.request.ImageRequest
 import com.fastshare.app.appContainer
 import com.fastshare.app.camera.CameraFailure
@@ -43,12 +48,17 @@ import com.fastshare.app.camera.HandTrackingController
 import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.drop.DropStatusKind
 import com.fastshare.app.drop.HandDropSession
+import com.fastshare.app.drop.HapticCue
 import com.fastshare.app.drop.RealDropPort
 import com.fastshare.app.drop.ReceiverChoice
+import com.fastshare.app.effects.BackdropBlurPool
+import com.fastshare.app.effects.EffectsPolicy
+import com.fastshare.app.effects.EffectsProfile
 import com.fastshare.app.effects.FeelMoment
-import com.fastshare.app.effects.GlassSupport
+import com.fastshare.app.effects.HandSoundBank
 import com.fastshare.app.effects.HeldPhotoShape
 import com.fastshare.app.effects.LandingOverlay
+import com.fastshare.app.effects.SoundPlayer
 import com.fastshare.app.effects.WhoopChoreographer
 import com.fastshare.app.effects.WhoopOverlay
 import com.fastshare.app.effects.performFeel
@@ -96,6 +106,14 @@ data class HandShareState(
     val receiverName: String? = null,
     val isSender: Boolean = false,
     val whoop: WhoopChoreographer? = null,
+    val effectsProfile: EffectsProfile = EffectsPolicy.profileFor(
+        sdkInt = Build.VERSION.SDK_INT,
+        lowTierDevice = false,
+        reducedMotion = false
+    ),
+    val backdropProgress: MutableFloatState? = null,
+    val soundPlayer: SoundPlayer? = null,
+    val onSlowFramesDetected: () -> Unit = {},
     val retryCamera: () -> Unit = {}
 ) {
     /** True while the photo rides the hand, so the gallery can draw it travelling. */
@@ -148,10 +166,45 @@ fun rememberHandShare(
     val receiveFlag = remember { AtomicBoolean(false) }
     SideEffect { receiveFlag.set(!isSender) }
 
+    val isReducedMotion = reducedMotion(context)
+    val isLowRam = remember(context) {
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+    }
+    var slowFramesDetected by remember { mutableStateOf(false) }
+    val effectsProfile = remember(capability.useCpuDelegate, isLowRam, isReducedMotion, slowFramesDetected) {
+        EffectsPolicy.profileFor(
+            sdkInt = Build.VERSION.SDK_INT,
+            lowTierDevice = capability.useCpuDelegate || isLowRam,
+            reducedMotion = isReducedMotion,
+            slowFramesDetected = slowFramesDetected
+        )
+    }
+    val backdropProgress = remember { mutableFloatStateOf(0f) }
+    val soundBank = remember(context) { HandSoundBank(context) }
+    DisposableEffect(soundBank) {
+        onDispose { soundBank.release() }
+    }
+
+    val density = LocalDensity.current.density
+    val config = LocalConfiguration.current
+    val thumbPx = remember(density, config.screenWidthDp, config.screenHeightDp, isLowRam) {
+        HandThumbSize.px(
+            density,
+            (config.screenWidthDp * density).toInt(),
+            (config.screenHeightDp * density).toInt(),
+            lowRam = isLowRam
+        )
+    }
+    LaunchedEffect(picked?.uri, available, thumbPx) {
+        val uri = picked?.uri ?: return@LaunchedEffect
+        if (!available) return@LaunchedEffect
+        context.imageLoader.enqueue(ImageRequest.Builder(context).data(uri).size(thumbPx).build())
+    }
+
     val machine = remember { GestureStateMachine() }
     val rearm = remember { TerminalRearm() }
     val watchdog = remember { StallWatchdog() }
-    val whoop = remember { WhoopChoreographer(reducedMotion = reducedMotion(context)) }
+    val whoop = remember(isReducedMotion) { WhoopChoreographer(reducedMotion = isReducedMotion) }
     val main = remember { ContextCompat.getMainExecutor(context) }
     val photoHit = remember { RectHitTester() }
     val viewport = remember { Viewport(CAMERA_ASPECT, CAMERA_ASPECT) }
@@ -177,10 +230,17 @@ fun rememberHandShare(
             onFailure = {
                 dropFailure = TransferErrors.classify(it)
                 whoop.onSendFailed(SystemClock.uptimeMillis())
-                performFeel(view, FeelMoment.ERROR)
+                performFeel(view, FeelMoment.ERROR, soundBank)
             },
             onPreloadFallback = { android.util.Log.w("FastShare", "preload skipped, held transfer used", it) },
-            onHaptic = { performHaptic(view, it) },
+            onHaptic = { cue ->
+                val moment = feelForCue(cue)
+                if (moment != null) {
+                    performFeel(view, moment, soundBank)
+                } else {
+                    performHaptic(view, cue)
+                }
+            },
             onSaved = { uri ->
                 receivedUri = uri
                 receivedToken += 1
@@ -245,14 +305,7 @@ fun rememberHandShare(
                     }
                     main.execute {
                         if (obs.isHandPresent) {
-                            // The predicted pose leads the camera by its measured latency (<= 50 ms).
-                            val pose = obs.pose
-                            if (pose == null) {
-                                whoop.onHand(obs.handCenterX, obs.handCenterY)
-                            } else {
-                                whoop.onHand(pose.x, pose.y)
-                                whoop.onPose(pose.logPalmSize, pose.rotationDeg, pose.tiltXDeg, pose.tiltYDeg)
-                            }
+                            whoop.onHand(obs.handCenterX, obs.handCenterY)
                         }
                         if (held != null) lastHeld = held
                         whoop.onState(s, SystemClock.uptimeMillis(), DEFAULT_PHOTO_X, DEFAULT_PHOTO_Y)
@@ -327,7 +380,11 @@ fun rememberHandShare(
         receivedToken = receivedToken,
         receiverName = peers.firstOrNull { it.deviceId == receiverId }?.name,
         isSender = isSender,
-        whoop = whoop
+        whoop = whoop,
+        effectsProfile = effectsProfile,
+        backdropProgress = backdropProgress,
+        soundPlayer = soundBank,
+        onSlowFramesDetected = { slowFramesDetected = true }
     )
 }
 
@@ -345,8 +402,9 @@ fun HandArrivalOverlay(state: HandShareState, modifier: Modifier = Modifier) {
         token = token,
         reducedMotion = reducedMotion(context),
         modifier = modifier.fillMaxSize(),
-        tier = GlassSupport.tierFor(Build.VERSION.SDK_INT, context.appContainer.capability.useCpuDelegate),
-        onImpact = { performFeel(arrivalView, FeelMoment.LAND) }
+        onImpact = { performFeel(arrivalView, FeelMoment.LAND, state.soundPlayer) },
+        effectsProfile = state.effectsProfile,
+        onSlowFramesDetected = state.onSlowFramesDetected
     ) {
         HandPhotoThumb(state.receivedUri?.toUri())
     }
@@ -357,11 +415,40 @@ fun HandArrivalOverlay(state: HandShareState, modifier: Modifier = Modifier) {
 fun HandFlightOverlay(state: HandShareState, photo: GalleryImage?, modifier: Modifier = Modifier) {
     val choreographer = state.whoop
     if (!state.running || !state.isSender || choreographer == null) return
-    val context = LocalContext.current
-    val tier = GlassSupport.tierFor(Build.VERSION.SDK_INT, context.appContainer.capability.useCpuDelegate)
-    WhoopOverlay(choreographer, running = true, modifier = modifier.fillMaxSize(), tier = tier) {
+    WhoopOverlay(
+        choreographer = choreographer,
+        running = true,
+        modifier = modifier.fillMaxSize(),
+        photoSize = HandThumbSize.CARRY_PHOTO_DP.dp,
+        effectsProfile = state.effectsProfile,
+        backdropProgress = state.backdropProgress,
+        onSlowFramesDetected = state.onSlowFramesDetected
+    ) {
         HandPhotoThumb(photo?.uri)
     }
+}
+
+/**
+ * Blurs the gallery grid smoothly behind a held photo using a pre-allocated [BackdropBlurPool].
+ * Reads [progress] only inside [graphicsLayer] so scrolling and animating never recompose the grid.
+ */
+@Composable
+fun Modifier.handBackdropBlur(progress: MutableFloatState?, profile: EffectsProfile): Modifier {
+    if (progress == null || !profile.enableBlur || profile.blurRadiusDp <= 0f) return this
+    val density = LocalDensity.current.density
+    val pool = remember(profile.blurRadiusDp, density) { BackdropBlurPool(profile.blurRadiusDp * density) }
+    return this.graphicsLayer {
+        val f = progress.floatValue
+        renderEffect = if (f > 0.01f) pool.forFraction(f) else null
+    }
+}
+
+private fun feelForCue(cue: HapticCue): FeelMoment? = when (cue) {
+    HapticCue.PRIME -> FeelMoment.PRIME
+    HapticCue.GRAB -> FeelMoment.GRAB
+    HapticCue.RELEASE -> FeelMoment.RELEASE
+    HapticCue.LAND -> FeelMoment.LAND
+    HapticCue.NONE, HapticCue.CANCEL -> null
 }
 
 private fun cameraGranted(context: Context): Boolean =
@@ -386,11 +473,14 @@ private fun HandPhotoThumb(data: Any?, modifier: Modifier = Modifier) {
         val heightPx = (config.screenHeightDp * density).toInt()
         HandThumbSize.px(density, widthPx, heightPx, lowRam = am?.isLowRamDevice == true)
     }
-    if (data == null) {
+    val request = remember(data, thumbPx, context) {
+        data?.let { ImageRequest.Builder(context).data(it).size(thumbPx).build() }
+    }
+    if (request == null) {
         Box(modifier.fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.primaryContainer))
     } else {
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current).data(data).size(thumbPx).build(),
+            model = request,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = modifier.fillMaxSize().clip(shape)

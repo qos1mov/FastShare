@@ -45,8 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -64,6 +66,7 @@ import com.fastshare.app.camera.CameraAccess
 import com.fastshare.app.camera.CameraAccessPolicy
 import com.fastshare.app.device.SessionUnavailableException
 import com.fastshare.app.drop.DropStatusKind
+import com.fastshare.app.effects.BackdropBlurPool
 import com.fastshare.app.gallery.GalleryImage
 import com.fastshare.app.gallery.GalleryRepository
 import com.fastshare.app.network.PeerDevice
@@ -344,13 +347,30 @@ fun GalleryScreen() {
                 if (sending) {
                     LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Timeless.Info)
                 }
+                val density = LocalDensity.current.density
+                val blurPool = remember(hand.effectsProfile.enableBlur, hand.effectsProfile.blurRadiusDp, density) {
+                    if (hand.effectsProfile.enableBlur && hand.effectsProfile.blurRadiusDp > 0f) {
+                        BackdropBlurPool(hand.effectsProfile.blurRadiusDp * density)
+                    } else {
+                        null
+                    }
+                }
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Adaptive(minSize = 112.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val progress = hand.backdropProgress?.floatValue ?: 0f
+                                renderEffect = if (blurPool != null && progress > 0f) {
+                                    blurPool.forFraction(progress)
+                                } else {
+                                    null
+                                }
+                            }
                     ) {
                         items(images, key = { it.id }) { image ->
                             val isPicked = pickedId == image.id.toString()
