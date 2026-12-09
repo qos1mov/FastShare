@@ -1,37 +1,43 @@
 package com.fastshare.app.effects
 
+import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.MutableLongState
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-private const val GHOST_LAYERS = 4
 private const val HOLD_AFTER_SETTLE_MS = 1200L
+private val LANDING_EDGE = 2.dp
+private val LandingEdgeShape = InsetShape(LANDING_EDGE, HeldPhotoShape)
+private const val RING_START_FACTOR = 0.45f
+private const val RING_SPAN_FACTOR = 0.70f
+private const val RING_STROKE_DP = 3f
+private const val MIN_VISIBLE_ALPHA = 0.005f
 
 /**
- * Receiver side of the whoop: the photo streaks in from the sender edge, decelerates and lands with a
- * soft impact (see [WhoopLanding]). A new [token] (not 0) starts one landing; 0 shows nothing.
- * The frame is read only inside layout and draw lambdas, so a frame never recomposes this overlay.
- * Decorative: the status text stays the accessible signal.
+ * Receiver side of the whoop: the photo drops in from the top edge, decelerates and lands with a
+ * single hop and expanding wave ripple (see [WhoopLanding]). A new [token] (not 0) starts one
+ * landing; 0 shows nothing. Zero per-frame allocations, zero recompositions, and zero layout
+ * passes: transforms are read solely inside [graphicsLayer] and [drawBehind].
  */
 @Composable
 fun LandingOverlay(
@@ -40,93 +46,183 @@ fun LandingOverlay(
     modifier: Modifier = Modifier,
     photoSize: Dp = 160.dp,
     onImpact: () -> Unit = {},
-    tier: GlassTier = GlassTier.PLAIN,
+    effectsProfile: EffectsProfile = EffectsPolicy.profileFor(
+        sdkInt = Build.VERSION.SDK_INT,
+        lowTierDevice = false,
+        reducedMotion = reducedMotion
+    ),
+    onSlowFramesDetected: () -> Unit = {},
     content: @Composable () -> Unit
 ) {
-    val frame = remember { mutableStateOf<LandingFrame?>(null) }
+    val frame = remember { MutableLandingFrame() }
+    val frameTick = remember { mutableLongStateOf(0L) }
+    val monitor = remember { FrameBudgetMonitor() }
     val impact = rememberUpdatedState(onImpact)
+    val currentProfile = rememberUpdatedState(effectsProfile)
+    val slowCallback = rememberUpdatedState(onSlowFramesDetected)
+
     LaunchedEffect(token, reducedMotion) {
         if (token == 0) {
-            frame.value = null
+            frame.reset()
+            frameTick.longValue = 0L
             return@LaunchedEffect
         }
         val timing = LandingTiming()
         var start = -1L
+        var prevMs = -1L
         var impacted = false
         var settled = false
+        var slowReported = false
         while (!settled) {
             withFrameMillis { now ->
                 if (start < 0L) start = now
                 val elapsed = now - start
-                val f = WhoopLanding.frame(elapsed, reducedMotion, timing)
+                val prof = currentProfile.value
+                WhoopLanding.render(
+                    elapsedMs = elapsed,
+                    reducedMotion = reducedMotion,
+                    maxGhosts = prof.maxGhosts,
+                    timing = timing,
+                    out = frame
+                )
+                if (prevMs >= 0L && !slowReported) {
+                    if (monitor.recordFrame((now - prevMs).toFloat())) {
+                        slowReported = true
+                        slowCallback.value()
+                    }
+                }
+                prevMs = now
                 if (!impacted && elapsed >= timing.flightMs) {
                     impacted = true
-                    if (!reducedMotion) impact.value()
+                    impact.value()
                 }
-                frame.value = f
-                settled = f.settled
+                settled = frame.settled
+                frameTick.longValue = now
             }
         }
         delay(HOLD_AFTER_SETTLE_MS)
-        frame.value = null
+        frame.reset()
+        frameTick.longValue = -1L
     }
-    val ring = MaterialTheme.colorScheme.primary
+
+    val ringColor = MaterialTheme.colorScheme.primary
+    val ringBrush = remember(effectsProfile.enableShader, ringColor) {
+        createRingBrushOrNull(effectsProfile.enableShader, ringColor)
+    }
+
     BoxWithConstraints(modifier) {
+        val density = LocalDensity.current.density
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
-        val sizePx = with(LocalDensity.current) { photoSize.toPx() }
+        val sizePx = with(LocalDensity.current) { (photoSize + LANDING_EDGE * 2).toPx() }
+        val shadowPx = effectsProfile.shadowDp * density
+        val enableRing = effectsProfile.enableRing
+
         if (token != 0) {
-            for (i in 0 until GHOST_LAYERS) LandingLayer(frame, i, w, h, sizePx, photoSize, ring, GlassTier.PLAIN, content)
-            LandingLayer(frame, -1, w, h, sizePx, photoSize, ring, tier, content)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val tick = frameTick.longValue
+                        if (tick <= 0L || !enableRing || frame.ringAlpha <= MIN_VISIBLE_ALPHA) return@drawBehind
+                        val cx = frame.x * w
+                        val cy = (frame.y + frame.hopY) * h
+                        val radius = sizePx * (RING_START_FACTOR + RING_SPAN_FACTOR * frame.ring)
+                        val strokePx = RING_STROKE_DP * density
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ringBrush is AgslRingBrush) {
+                            ringBrush.update(cx, cy, radius, strokePx * 1.8f, frame.ringAlpha)
+                            drawCircle(
+                                brush = ringBrush.brush,
+                                radius = radius + strokePx * 3f,
+                                center = Offset(cx, cy)
+                            )
+                        } else {
+                            drawCircle(
+                                color = ringColor,
+                                radius = radius,
+                                center = Offset(cx, cy),
+                                alpha = frame.ringAlpha,
+                                style = Stroke(width = strokePx)
+                            )
+                        }
+                    }
+            )
+
+            for (i in 0 until WhoopLanding.GHOSTS) {
+                LandingLayer(
+                    frame = frame,
+                    frameTick = frameTick,
+                    index = i,
+                    w = w,
+                    h = h,
+                    sizePx = sizePx,
+                    size = photoSize,
+                    shadowPx = 0f,
+                    offscreen = false,
+                    content = content
+                )
+            }
+            LandingLayer(
+                frame = frame,
+                frameTick = frameTick,
+                index = -1,
+                w = w,
+                h = h,
+                sizePx = sizePx,
+                size = photoSize,
+                shadowPx = shadowPx,
+                offscreen = true,
+                content = content
+            )
         }
     }
 }
 
 @Composable
 private fun LandingLayer(
-    frame: State<LandingFrame?>,
+    frame: MutableLandingFrame,
+    frameTick: MutableLongState,
     index: Int,
     w: Float,
     h: Float,
     sizePx: Float,
     size: Dp,
-    ringColor: Color,
-    tier: GlassTier,
+    shadowPx: Float,
+    offscreen: Boolean,
     content: @Composable () -> Unit
 ) {
     Box(
         Modifier
-            .offset {
-                val f = frame.value
-                if (f == null) {
-                    IntOffset.Zero
-                } else {
-                    val g = if (index >= 0) f.trail.getOrNull(index) else null
-                    val x = g?.x ?: f.x
-                    val y = (g?.y ?: f.y) + (if (index < 0) f.hopY else 0f)
-                    IntOffset((x * w - sizePx / 2f).roundToInt(), (y * h - sizePx / 2f).roundToInt())
-                }
-            }
-            .size(size)
-            .glassSurface(tier)
+            .size(size + LANDING_EDGE * 2)
             .graphicsLayer {
-                val f = frame.value
-                val g = if (f != null && index >= 0) f.trail.getOrNull(index) else null
-                val s = g?.scale ?: f?.scale ?: 1f
-                scaleX = s
-                scaleY = s
-                alpha = (g?.alpha ?: f?.alpha ?: 0f).coerceIn(0f, 1f)
-            }
-            .drawBehind {
-                val f = frame.value
-                if (index < 0 && f != null && f.ring > 0f && f.ring < 1f) {
-                    drawCircle(
-                        color = ringColor,
-                        radius = this.size.minDimension * (0.5f + 0.6f * f.ring),
-                        alpha = (1f - f.ring) * 0.6f,
-                        style = Stroke(width = 3.dp.toPx())
-                    )
+                val tick = frameTick.longValue
+                if (tick <= 0L) {
+                    alpha = 0f
+                    return@graphicsLayer
+                }
+                if (index >= 0) {
+                    if (index >= frame.trailCount) {
+                        alpha = 0f
+                        return@graphicsLayer
+                    }
+                    val g = frame.trail[index]
+                    translationX = g.x * w - sizePx / 2f
+                    translationY = g.y * h - sizePx / 2f
+                    scaleX = g.scale
+                    scaleY = g.scale
+                    alpha = g.alpha.coerceIn(0f, 1f)
+                } else {
+                    translationX = frame.x * w - sizePx / 2f
+                    translationY = (frame.y + frame.hopY) * h - sizePx / 2f
+                    scaleX = frame.scale * frame.stretch
+                    scaleY = frame.scale * frame.across
+                    alpha = frame.alpha.coerceIn(0f, 1f)
+                    shape = LandingEdgeShape
+                    clip = false
+                    shadowElevation = shadowPx
+                    if (offscreen) compositingStrategy = CompositingStrategy.Offscreen
                 }
             }
+            .padding(LANDING_EDGE)
     ) { content() }
 }
