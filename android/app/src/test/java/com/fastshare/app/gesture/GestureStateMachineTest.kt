@@ -272,11 +272,12 @@ class GestureStateMachineTest {
     }
 
     @Test
-    fun openHandAwayFromReceiverCancels() {
+    fun openHandAwayFromReceiverReleases() {
         toHolding()
         frame(open = 0.9f)
-        assertEquals(GestureState.CANCELLED, frame(open = 0.9f))
-        assertNull(sm.heldPhotoId())
+        assertEquals(GestureState.RELEASED, frame(open = 0.9f))
+        assertEquals("p1", sm.heldPhotoId())
+        assertNull(sm.receiverId())
     }
 
     @Test
@@ -438,8 +439,7 @@ class GestureStateMachineTest {
     @Test
     fun cancelledIsTerminal() {
         toHolding()
-        frame(open = 0.9f)
-        frame(open = 0.9f)
+        assertEquals(GestureState.CANCELLED, sm.onObservation(missing(now + TIMEOUT + 1)))
         assertEquals(GestureState.CANCELLED, frame(photo = "p1"))
         assertEquals(DroppedFrameReason.TERMINAL_STATE, sm.lastDropReason())
     }
@@ -485,7 +485,11 @@ class GestureStateMachineTest {
     @Test
     fun onlyReceiverStatesCanRelease() {
         val releasers = GestureStateMachine.LEGAL_TRANSITIONS.filterValues { GestureState.RELEASED in it }.keys
-        assertEquals(setOf(GestureState.NEAR_RECEIVER, GestureState.RELEASE_CONFIRMING), releasers)
+        // HOLDING may release too, but only through the closed-then-open sequence (see openHandAwayFromReceiverReleases)
+        assertEquals(
+            setOf(GestureState.HOLDING, GestureState.NEAR_RECEIVER, GestureState.RELEASE_CONFIRMING),
+            releasers
+        )
     }
 
     @Test

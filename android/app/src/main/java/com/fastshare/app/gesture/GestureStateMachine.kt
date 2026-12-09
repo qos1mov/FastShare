@@ -297,12 +297,11 @@ class GestureStateMachine(private val config: GestureConfig = GestureConfig()) {
             releaseFrames = 0
             return state
         }
-        // Opening the hand away from any receiver drops the photo: cancel, never send.
+        // A closed hand that opens is a drop, wherever it happens. Nothing is sent by this alone: the
+        // paired phone's own open hand must claim the photo inside the window, so a wrong drop sends nothing.
         releaseFrames++
         if (releaseFrames < config.minFramesForRelease) return state
-        heldPhotoId = null
-        clearProgress()
-        return transitionTo(GestureState.CANCELLED)
+        return confirmRelease()
     }
 
     private fun onReceiverLost(fallback: GestureState): GestureState {
@@ -392,7 +391,8 @@ class GestureStateMachine(private val config: GestureConfig = GestureConfig()) {
                 GestureState.TRACKING_LOST,
                 GestureState.CANCELLED
             ),
-            GestureState.HOLDING to setOf(GestureState.NEAR_RECEIVER, GestureState.TRACKING_LOST, GestureState.CANCELLED),
+            GestureState.HOLDING to
+                setOf(GestureState.NEAR_RECEIVER, GestureState.RELEASED, GestureState.TRACKING_LOST, GestureState.CANCELLED),
             GestureState.NEAR_RECEIVER to setOf(
                 GestureState.HOLDING,
                 GestureState.RELEASE_CONFIRMING,
