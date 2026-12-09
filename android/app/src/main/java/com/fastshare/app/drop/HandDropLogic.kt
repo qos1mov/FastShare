@@ -14,8 +14,8 @@ object HandPoseMapper {
     }
 }
 
-/** Short tactile cues for the sender. The UI turns them into View.performHapticFeedback. */
-enum class HapticCue { NONE, GRAB, RELEASE, CANCEL }
+/** Short tactile cues for the sender and receiver. The UI turns them into View.performHapticFeedback. */
+enum class HapticCue { NONE, PRIME, GRAB, RELEASE, LAND, CANCEL }
 
 object HapticCues {
     fun forTransition(previous: GestureState, next: GestureState): HapticCue = when {
