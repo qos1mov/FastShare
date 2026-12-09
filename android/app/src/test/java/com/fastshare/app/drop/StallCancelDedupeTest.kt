@@ -5,7 +5,7 @@ import com.fastshare.app.gesture.GestureState
 import com.fastshare.app.gesture.GestureStateMachine
 import com.fastshare.app.gesture.HandObservation
 import com.fastshare.app.gesture.StallWatchdog
-import com.fastshare.app.network.ReleaseResponse
+import com.fastshare.app.nearby.ReleaseResponse
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test

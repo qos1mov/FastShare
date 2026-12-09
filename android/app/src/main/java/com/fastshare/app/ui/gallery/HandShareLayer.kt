@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,7 +48,6 @@ import com.fastshare.app.core.CapabilityProfile
 import com.fastshare.app.drop.DropStatusKind
 import com.fastshare.app.drop.HandDropSession
 import com.fastshare.app.drop.HapticCue
-import com.fastshare.app.drop.RealDropPort
 import com.fastshare.app.drop.ReceiverChoice
 import com.fastshare.app.effects.BackdropBlurPool
 import com.fastshare.app.effects.EffectsPolicy
@@ -75,16 +73,11 @@ import com.fastshare.app.gesture.StallWatchdog
 import com.fastshare.app.gesture.TerminalRearm
 import com.fastshare.app.gesture.Viewport
 import com.fastshare.app.gesture.ZoneHitTester
-import com.fastshare.app.network.PeerDevice
-import com.fastshare.app.preload.ApiPreloadHook
-import com.fastshare.app.preload.ApiPreloadSenderPort
-import com.fastshare.app.preload.PreloadSender
-import com.fastshare.app.preload.PreviewEncoder
+import com.fastshare.app.nearby.NearbyDropPort
 import com.fastshare.app.transfer.TransferErrors
 import com.fastshare.app.transfer.TransferFailure
 import com.google.mediapipe.tasks.core.Delegate
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 
 /** The whole grid is the grab area, so the picked photo starts where the user sees it. */
@@ -148,7 +141,7 @@ fun rememberHandShare(
     var lastHeld by remember { mutableStateOf<String?>(null) }
     var receivedUri by remember { mutableStateOf<String?>(null) }
     var receivedToken by remember { mutableIntStateOf(0) }
-    var peers by remember { mutableStateOf<List<PeerDevice>>(emptyList()) }
+    val peers by container.nearby.peers.collectAsState()
     var foreground by remember { mutableStateOf(true) }
 
     // One photo at a time: with a picked photo this phone sends, without one it receives,
@@ -216,7 +209,7 @@ fun rememberHandShare(
     }
 
     val port = remember {
-        RealDropPort(container.api, container.session, container.transfers) { id ->
+        NearbyDropPort(container.nearby, container.claims) { id ->
             picked?.takeIf { it.id.toString() == id }
         }
     }
@@ -225,14 +218,13 @@ fun rememberHandShare(
             scope = scope,
             port = port,
             takeClaim = port::takeClaim,
-            save = { container.transfers.receiveReleased(it) },
+            save = { container.claims.save(it) },
             onStatus = { dropStatus = it },
             onFailure = {
                 dropFailure = TransferErrors.classify(it)
                 whoop.onSendFailed(SystemClock.uptimeMillis())
                 performFeel(view, FeelMoment.ERROR, soundBank)
             },
-            onPreloadFallback = { android.util.Log.w("FastShare", "preload skipped, held transfer used", it) },
             onHaptic = { cue ->
                 val moment = feelForCue(cue)
                 if (moment != null) {
@@ -251,36 +243,6 @@ fun rememberHandShare(
     val receiverId = ReceiverChoice.resolve(peers, null)
     SideEffect {
         session.receiverId = receiverId
-        session.receiverPreload = container.receiverPreload
-    }
-
-    val currentPicked = rememberUpdatedState(picked)
-    val currentPeers = rememberUpdatedState(peers)
-    val preloadHook = remember {
-        ApiPreloadHook(
-            sender = PreloadSender(ApiPreloadSenderPort(container.api, container.session, container.lanServed)),
-            photo = { id ->
-                currentPicked.value?.takeIf { it.id.toString() == id }?.let { PreviewEncoder.photoOf(context.contentResolver, it) }
-            },
-            peers = { currentPeers.value },
-            discardCall = { id ->
-                container.preloadCache.discard(id)
-                container.session.withSession { container.api.discardPreload(id) }
-            }
-        )
-    }
-    SideEffect { session.preloadHook = preloadHook }
-
-    LaunchedEffect(available) {
-        if (!available) return@LaunchedEffect
-        peers = try {
-            container.session.withSession { container.api.pairedDevices() }
-                .also { list -> container.lanPath.updatePins(list.associate { it.deviceId to it.tlsPin }) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
     }
 
     val controller = remember {

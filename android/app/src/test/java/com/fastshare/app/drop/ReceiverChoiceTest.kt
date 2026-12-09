@@ -1,6 +1,6 @@
 package com.fastshare.app.drop
 
-import com.fastshare.app.network.PeerDevice
+import com.fastshare.app.nearby.PeerDevice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

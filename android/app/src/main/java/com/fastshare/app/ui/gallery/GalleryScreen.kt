@@ -64,15 +64,13 @@ import com.fastshare.app.R
 import com.fastshare.app.appContainer
 import com.fastshare.app.camera.CameraAccess
 import com.fastshare.app.camera.CameraAccessPolicy
-import com.fastshare.app.device.SessionUnavailableException
 import com.fastshare.app.drop.DropStatusKind
 import com.fastshare.app.effects.BackdropBlurPool
 import com.fastshare.app.gallery.GalleryImage
 import com.fastshare.app.gallery.GalleryRepository
-import com.fastshare.app.network.PeerDevice
+import com.fastshare.app.nearby.PeerDevice
 import com.fastshare.app.transfer.FileTooLargeException
 import com.fastshare.app.transfer.IncomingEvent
-import com.fastshare.app.transfer.SendResult
 import com.fastshare.app.transfer.TransferErrors
 import com.fastshare.app.ui.components.ContentMaxWidth
 import com.fastshare.app.ui.components.PrimaryButton
@@ -122,7 +120,7 @@ fun GalleryScreen() {
     val pickedStore = LocalContext.current.appContainer.pickedPhoto
     val pickedImage by pickedStore.collectAsState()
     val pickedId = pickedImage?.id?.toString()
-    var receivers by remember { mutableStateOf<List<PeerDevice>?>(null) }
+    val receivers by container.nearby.peers.collectAsState()
     var status by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var shownReceipt by remember { mutableIntStateOf(0) }
@@ -179,16 +177,12 @@ fun GalleryScreen() {
             sending = true
             status = context.getString(R.string.gallery_sending, target.name)
             status = try {
-                when (container.transfers.send(image.uri, target.deviceId, image.displayName, image.mimeType)) {
-                    is SendResult.Sent -> context.getString(R.string.gallery_sent, target.name)
-                    SendResult.AlreadyInFlight -> context.getString(R.string.gallery_already_sending)
-                }
+                container.nearby.send(image.uri.toString(), image.displayName, image.mimeType, target.deviceId)
+                context.getString(R.string.gallery_sent, target.name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: FileTooLargeException) {
                 context.getString(R.string.gallery_too_large)
-            } catch (e: SessionUnavailableException) {
-                context.getString(R.string.error_session)
             } catch (e: Exception) {
                 context.getString(TransferErrors.classify(e).messageRes())
             } finally {
@@ -199,17 +193,6 @@ fun GalleryScreen() {
 
     fun chooseReceiver(image: GalleryImage) {
         selected = image
-        receivers = null
-        scope.launch {
-            receivers = try {
-                container.session.withSession { container.api.pairedDevices() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                status = context.getString(R.string.error_network)
-                emptyList()
-            }
-        }
     }
 
     selected?.let { image ->
@@ -223,9 +206,8 @@ fun GalleryScreen() {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.gallery_choose_receiver), style = MaterialTheme.typography.titleMedium)
-                    val list = receivers
+                    val list = receivers.filter { it.online }
                     when {
-                        list == null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                         list.isEmpty() -> Text(stringResource(R.string.gallery_no_receiver))
                         else -> list.forEach { device ->
                             SecondaryButton(

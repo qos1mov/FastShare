@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.fastshare.app.nearby.NearbyPermissions
 import com.fastshare.app.ui.BrandSplash
 import com.fastshare.app.ui.FastShareAppRoot
 import com.fastshare.app.ui.theme.FastShareTheme
@@ -42,20 +44,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Offers are signalled over one WebSocket while the app is visible; the receiver
-    // re-reads waiting offers on every connect, so nothing sent meanwhile is lost.
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        appContainer.startNearby()
+    }
+
+    // Phones look for each other only while the app is visible: no background radio, no server.
     override fun onStart() {
         super.onStart()
-        appContainer.preparePreload()
-        appContainer.preloadJanitor.start()
-        appContainer.offerSocket.start()
-        appContainer.startLan()
+        val missing = NearbyPermissions.missing(this)
+        if (missing.isEmpty()) appContainer.startNearby() else permissions.launch(missing.toTypedArray())
     }
 
     override fun onStop() {
-        appContainer.preloadJanitor.stop()
-        appContainer.offerSocket.stop()
-        appContainer.stopLan()
+        appContainer.stopNearby()
         super.onStop()
     }
 }

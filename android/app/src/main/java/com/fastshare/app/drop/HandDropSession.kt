@@ -2,7 +2,7 @@ package com.fastshare.app.drop
 
 import com.fastshare.app.gesture.GestureState
 import com.fastshare.app.gesture.HandObservation
-import com.fastshare.app.network.ReleaseResponse
+import com.fastshare.app.nearby.ReleaseResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

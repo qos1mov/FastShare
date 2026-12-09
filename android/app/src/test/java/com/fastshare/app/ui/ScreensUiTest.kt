@@ -2,7 +2,6 @@ package com.fastshare.app.ui
 
 import android.app.Application
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
@@ -29,11 +28,6 @@ import com.fastshare.app.ui.gallery.HandCameraNotice
 import com.fastshare.app.ui.gallery.HandNotice
 import com.fastshare.app.ui.gallery.HandNotices
 import com.fastshare.app.ui.theme.FastShareTheme
-import com.fastshare.app.ui.update.UpdateGateContent
-import com.fastshare.app.ui.update.UpdateProgress
-import com.fastshare.app.ui.update.gateFor
-import com.fastshare.app.update.UpdateManifest
-import com.fastshare.app.update.UpdateStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -70,16 +64,6 @@ class ScreensUiTest {
         }
     }
 
-    private fun manifest(mandatory: Boolean) = UpdateManifest(
-        latestVersionCode = 2,
-        latestVersionName = "0.2.0",
-        minSupportedVersionCode = if (mandatory) 2 else 1,
-        mandatory = mandatory,
-        apkUrl = "https://fastshare.invalid/app.apk",
-        apkSha256 = "a".repeat(64),
-        signingCertSha256 = "b".repeat(64)
-    )
-
     @Test
     fun fontScaleIsTwo() {
         var scale = 0f
@@ -105,45 +89,6 @@ class ScreensUiTest {
         assertClickablesAtLeast48dp()
         rule.onNodeWithText(str(R.string.action_grant_permission)).performClickCompat()
         assertEquals(1, asked)
-    }
-
-    @Test
-    fun mandatoryUpdateHasNoDismissAndBackDoesNotLeave() {
-        val gate = gateFor(UpdateStatus.Available(manifest(mandatory = true), required = true, installable = true))
-        show {
-            UpdateGateContent(
-                gate = gate,
-                progress = UpdateProgress.Idle,
-                onInstall = {},
-                content = { Text("APP_CONTENT") }
-            )
-        }
-        rule.onNodeWithText(str(R.string.update_required_title)).assertIsDisplayed()
-        rule.onNodeWithText(str(R.string.update_install)).assertHasClickAction()
-        rule.onNodeWithText(str(R.string.update_later)).assertDoesNotExist()
-        assertClickablesAtLeast48dp()
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.waitForIdle()
-        assertTrue("back must not finish the activity", !rule.activity.isFinishing)
-        rule.onNodeWithText(str(R.string.update_required_title)).assertIsDisplayed()
-        rule.onNodeWithText("APP_CONTENT").assertDoesNotExist()
-    }
-
-    @Test
-    fun nonMandatoryUpdateAlsoBlocksWithoutLater() {
-        val gate = gateFor(UpdateStatus.Available(manifest(mandatory = false), required = false, installable = true))
-        show {
-            UpdateGateContent(
-                gate = gate,
-                progress = UpdateProgress.Idle,
-                onInstall = {},
-                content = { Text("APP_CONTENT") }
-            )
-        }
-        rule.onNodeWithText(str(R.string.update_required_title)).assertIsDisplayed()
-        rule.onNodeWithText(str(R.string.update_later)).assertDoesNotExist()
-        rule.onNodeWithText("APP_CONTENT").assertDoesNotExist()
-        assertClickablesAtLeast48dp()
     }
 
     @Test

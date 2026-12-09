@@ -4,7 +4,7 @@
     <string name="gallery">Gallery</string>
     <string name="devices">Devices</string>
     <string name="media_permission_rationale">Photo access is needed to show your gallery and send the photos you choose.</string>
-    <string name="no_devices">No paired devices yet</string>
+    <string name="no_devices">No paired phones yet</string>
     <string name="transfer_failed">Transfer failed</string>
 
     <string name="action_refresh">Refresh</string>
@@ -12,19 +12,15 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_grant_permission">Allow photo access</string>
     <string name="action_select_more_photos">Choose more photos</string>
-    <string name="error_network">Cannot reach the FastShare server. Check your connection and try again.</string>
-    <string name="error_session">This device could not sign in to FastShare. Try again later.</string>
+    <string name="error_network">Could not reach the other phone. Keep both phones close and try again.</string>
 
     <string name="device_online">Online</string>
     <string name="device_offline">Offline</string>
     <string name="devices_pair_title">Pair a phone</string>
-    <string name="devices_pair_explain">Show a code on the receiving phone, then type it on the sending phone. Codes work once and expire after a few minutes.</string>
-    <string name="devices_show_code">Show pairing code</string>
-    <string name="devices_your_code">Your code: %1$s</string>
-    <string name="devices_enter_code">Pairing code</string>
+    <string name="devices_pair_explain">Open FastShare on both phones and keep them close. Tap the other phone below, then check that both screens show the same code.</string>
     <string name="devices_pair_action">Pair</string>
     <string name="devices_pair_success">Phone paired</string>
-    <string name="devices_pair_invalid">That code is wrong, used or expired</string>
+    <string name="devices_pair_invalid">Pairing was cancelled or did not finish</string>
 
     <string name="gallery_permission_title">Your photos stay on this phone</string>
     <string name="gallery_partial_access">You allowed access to some photos only.</string>
@@ -33,10 +29,10 @@
     <string name="gallery_tap_hint">Tap a photo to select it, then send it by hand</string>
     <string name="gallery_select_photo">Select photo</string>
     <string name="gallery_choose_receiver">Send to</string>
-    <string name="gallery_no_receiver">Pair a phone first on the Devices tab</string>
+    <string name="gallery_no_receiver">No connected phone. Pair on the Devices tab and keep both phones close.</string>
     <string name="gallery_send_without_gesture">Send without gesture (fallback)</string>
     <string name="gallery_sending">Sending to %1$s</string>
-    <string name="gallery_sent">Sent to %1$s. Waiting for them to accept.</string>
+    <string name="gallery_sent">Sent to %1$s</string>
     <string name="gallery_already_sending">This photo is already being sent</string>
     <string name="gallery_too_large">This photo is too large to send</string>
     <string name="photo_content_description">Photo %1$s</string>
@@ -81,10 +77,18 @@
     <string name="hand_landing_photo">Received photo</string>
     <string name="transfer_error_storage_full">Not enough storage on this phone to save the photo.</string>
     <string name="transfer_error_integrity">The photo arrived damaged and was not saved.</string>
-    <string name="transfer_error_rate_limited">Too many transfers right now. Wait a moment and try again.</string>
-    <string name="transfer_error_server">The FastShare server had a problem. Try again later.</string>
-    <string name="transfer_error_not_found">This transfer is no longer available.</string>
     <string name="action_ok">OK</string>
     <string name="gallery_hand_ready">Photo ready. Close your hand over the grid to pick it up.</string>
     <string name="transfer_error_unsupported_format">This photo format is not supported. Use JPEG, PNG, WebP or HEIC.</string>
+
+    <string name="error_peer_offline">The other phone is not connected. Keep both phones close with FastShare open, then try again.</string>
+    <string name="error_nearby_permission">FastShare needs Nearby devices (Bluetooth) access to find your other phone. Allow it in Settings.</string>
+    <string name="nearby_permission_rationale">To find your other phone and send photos directly, FastShare needs Bluetooth and Nearby devices access. Nothing goes through the internet.</string>
+    <string name="devices_nearby_title">Phones in range</string>
+    <string name="devices_nearby_none">No new phones found. Open FastShare on the other phone and keep it close.</string>
+    <string name="devices_confirm_title">Same code on both phones?</string>
+    <string name="devices_confirm_body">%1$s wants to pair. Check that both screens show this code: %2$s</string>
+    <string name="devices_confirm_yes">Codes match</string>
+    <string name="devices_forget">Forget</string>
+    <string name="devices_my_name">This phone: %1$s</string>
 </resources>

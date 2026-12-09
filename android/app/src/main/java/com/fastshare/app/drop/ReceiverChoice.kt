@@ -1,6 +1,6 @@
 package com.fastshare.app.drop
 
-import com.fastshare.app.network.PeerDevice
+import com.fastshare.app.nearby.PeerDevice
 
 /**
  * Which paired phone a held photo is bound to (audit B-1). The app never guesses between phones:

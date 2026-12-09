@@ -3,7 +3,7 @@
     <string name="gallery">Galereya</string>
     <string name="devices">Qurilmalar</string>
     <string name="media_permission_rationale">Galereyangizni ko\'rsatish va tanlagan rasmlaringizni yuborish uchun rasmlarga ruxsat kerak.</string>
-    <string name="no_devices">Hali juftlangan qurilma yo\'q</string>
+    <string name="no_devices">Hali juftlangan telefon yo\'q</string>
     <string name="transfer_failed">Uzatish amalga oshmadi</string>
 
     <string name="action_refresh">Yangilash</string>
@@ -11,19 +11,15 @@
     <string name="action_cancel">Bekor qilish</string>
     <string name="action_grant_permission">Rasmlarga ruxsat berish</string>
     <string name="action_select_more_photos">Yana rasm tanlash</string>
-    <string name="error_network">FastShare serveriga ulanib bo\'lmadi. Internetni tekshirib, qayta urinib ko\'ring.</string>
-    <string name="error_session">Bu qurilma FastShare\'ga kira olmadi. Keyinroq qayta urinib ko\'ring.</string>
+    <string name="error_network">Ikkinchi telefonga ulanib bo\'lmadi. Ikkala telefonni yaqin tutib, qayta urinib ko\'ring.</string>
 
     <string name="device_online">Onlayn</string>
     <string name="device_offline">Oflayn</string>
     <string name="devices_pair_title">Telefonni juftlash</string>
-    <string name="devices_pair_explain">Qabul qiluvchi telefonda kodni oching, so\'ng uni yuboruvchi telefonda kiriting. Kod bir marta ishlaydi va bir necha daqiqada eskiradi.</string>
-    <string name="devices_show_code">Juftlash kodini ko\'rsatish</string>
-    <string name="devices_your_code">Sizning kodingiz: %1$s</string>
-    <string name="devices_enter_code">Juftlash kodi</string>
+    <string name="devices_pair_explain">Ikkala telefonda FastShare\'ni oching va yaqin tuting. Pastdagi ikkinchi telefonni bosing, so\'ng ikkala ekranda bir xil kod chiqqanini tekshiring.</string>
     <string name="devices_pair_action">Juftlash</string>
     <string name="devices_pair_success">Telefon juftlandi</string>
-    <string name="devices_pair_invalid">Kod noto\'g\'ri, ishlatilgan yoki eskirgan</string>
+    <string name="devices_pair_invalid">Juftlash bekor qilindi yoki tugamadi</string>
 
     <string name="gallery_permission_title">Rasmlaringiz shu telefonda qoladi</string>
     <string name="gallery_partial_access">Siz faqat ayrim rasmlarga ruxsat bergansiz.</string>
@@ -32,10 +28,10 @@
     <string name="gallery_tap_hint">Rasmni tanlang, keyin qoʻl bilan yuboring</string>
     <string name="gallery_select_photo">Rasmni tanlash</string>
     <string name="gallery_choose_receiver">Kimga yuborish</string>
-    <string name="gallery_no_receiver">Avval Qurilmalar bo\'limida telefonni juftlang</string>
+    <string name="gallery_no_receiver">Ulangan telefon yo\'q. Qurilmalar bo\'limida juftlang va ikkala telefonni yaqin tuting.</string>
     <string name="gallery_send_without_gesture">Imo-ishorasiz yuborish (zaxira usul)</string>
     <string name="gallery_sending">%1$s ga yuborilmoqda</string>
-    <string name="gallery_sent">%1$s ga yuborildi. Qabul qilishini kutyapmiz.</string>
+    <string name="gallery_sent">%1$s ga yuborildi</string>
     <string name="gallery_already_sending">Bu rasm allaqachon yuborilmoqda</string>
     <string name="gallery_too_large">Bu rasm yuborish uchun juda katta</string>
     <string name="photo_content_description">Rasm %1$s</string>
@@ -80,10 +76,18 @@
     <string name="hand_landing_photo">Qabul qilingan rasm</string>
     <string name="transfer_error_storage_full">Rasmni saqlash uchun telefonda joy yetarli emas.</string>
     <string name="transfer_error_integrity">Rasm buzilgan holda keldi va saqlanmadi.</string>
-    <string name="transfer_error_rate_limited">Hozir uzatishlar juda ko\'p. Biroz kutib, qayta urinib ko\'ring.</string>
-    <string name="transfer_error_server">FastShare serverida muammo yuz berdi. Keyinroq qayta urinib ko\'ring.</string>
-    <string name="transfer_error_not_found">Bu uzatish endi mavjud emas.</string>
     <string name="action_ok">OK</string>
     <string name="gallery_hand_ready">Rasm tayyor. Qoʻlingizni yopib rasmni koʻtaring.</string>
     <string name="transfer_error_unsupported_format">Bu rasm formati qoʻllab-quvvatlanmaydi. JPEG, PNG, WebP yoki HEIC ishlating.</string>
+
+    <string name="error_peer_offline">Ikkinchi telefon ulanmagan. Ikkala telefonni yaqin tutib, FastShare\'ni oching va qayta urinib ko\'ring.</string>
+    <string name="error_nearby_permission">Ikkinchi telefonni topish uchun FastShare\'ga Yaqindagi qurilmalar (Bluetooth) ruxsati kerak. Sozlamalarda ruxsat bering.</string>
+    <string name="nearby_permission_rationale">Ikkinchi telefonni topish va rasmlarni to\'g\'ridan-to\'g\'ri yuborish uchun FastShare\'ga Bluetooth va Yaqindagi qurilmalar ruxsati kerak. Hech narsa internet orqali o\'tmaydi.</string>
+    <string name="devices_nearby_title">Yaqindagi telefonlar</string>
+    <string name="devices_nearby_none">Yangi telefon topilmadi. Ikkinchi telefonda FastShare\'ni oching va yaqin tuting.</string>
+    <string name="devices_confirm_title">Ikkala telefonda kod bir xilmi?</string>
+    <string name="devices_confirm_body">%1$s juftlashmoqchi. Ikkala ekranda shu kod ko\'rinayotganini tekshiring: %2$s</string>
+    <string name="devices_confirm_yes">Kodlar bir xil</string>
+    <string name="devices_forget">Unutish</string>
+    <string name="devices_my_name">Shu telefon: %1$s</string>
 </resources>
