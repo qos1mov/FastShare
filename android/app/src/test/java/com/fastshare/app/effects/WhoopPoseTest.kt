@@ -1,76 +1,57 @@
 package com.fastshare.app.effects
 
 import com.fastshare.app.gesture.GestureState
-import com.fastshare.app.gesture.HandPoseMath
-import kotlin.math.ln
+import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Hand is only a trigger: scale, rotation, and tilt never come from the hand, and
+ * hand position contributes at most 24 dp of heavily damped micro-parallax.
+ */
 class WhoopPoseTest {
-    private val base = 0.1f
+    private val timing = WhoopTiming()
 
-    private fun grabbed(reduced: Boolean = false, rotation: Float = 0f): WhoopChoreographer {
-        val c = WhoopChoreographer(reducedMotion = reduced)
+    private fun grabbed(reduced: Boolean = false): WhoopChoreographer {
+        val c = WhoopChoreographer(timing = timing, reducedMotion = reduced)
         c.onHand(0.5f, 0.5f)
-        c.onPose(base, rotation, 0f, 0f)
         c.onState(GestureState.HOLDING, 0L, 0.5f, 0.5f)
-        c.frame(10L)
+        var t = 0L
+        while (t <= timing.snapMs + 16L) {
+            c.frame(t)
+            t += 16L
+        }
         return c
     }
 
     @Test
-    fun aPalmTwiceAsLargeDoublesThePhoto() {
+    fun handPoseNeverChangesScaleRotationOrTilt() {
         val c = grabbed()
-        val s0 = c.frame(1000L).scale
-        c.onPose(base + ln(2.0).toFloat(), 0f, 0f, 0f)
-        val s1 = c.frame(1100L).scale
-        assertEquals(HandPoseMath.scaleOf(ln(2.0)).toFloat() * s0, s1, 1e-3f)
-        assertTrue(s1 > s0 * 1.9f)
+        val before = c.frame(timing.snapMs + 32L)
+        c.onPose(logPalmSize = 2.5f, rotationDeg = 110f, tiltXDeg = 28f, tiltYDeg = -25f)
+        val after = c.frame(timing.snapMs + 48L)
+        assertEquals(0f, after.rotationDeg, 0f)
+        assertEquals(1f, after.stretch, 1e-6f)
+        assertEquals(1f, after.across, 1e-6f)
+        assertTrue(kotlin.math.abs(after.scale - before.scale) < 0.01f)
     }
 
     @Test
-    fun theScaleIsClampedAt2point2() {
+    fun handPositionMovesPhotoAtMost24DpWithHeavyDamping() {
         val c = grabbed()
-        val s0 = c.frame(1000L).scale
-        c.onPose(base + 5f, 0f, 0f, 0f)
-        val s1 = c.frame(1100L).scale
-        assertTrue(s1 <= s0 * 2.2f + 1e-3f)
-        c.onPose(base - 5f, 0f, 0f, 0f)
-        val s2 = c.frame(1200L).scale
-        assertTrue(s2 >= s0 * 0.4f - 1e-3f)
-    }
-
-    @Test
-    fun thePhotoTurnsWithThePalmRelativeToTheGrab() {
-        val c = grabbed(rotation = 10f)
-        c.frame(1000L)
-        c.onPose(base, 40f, 0f, 0f)
-        assertEquals(30f, c.frame(1100L).rotationDeg, 2f)
-    }
-
-    @Test
-    fun tiltFollowsThePalmButNotWithReducedMotion() {
-        val c = grabbed()
-        c.onPose(base, 0f, 12f, -8f)
-        val f = c.frame(1000L)
-        assertEquals(12f, f.rotationXDeg, 1e-3f)
-        assertEquals(-8f, f.rotationYDeg, 1e-3f)
-        val r = grabbed(reduced = true)
-        r.onPose(base, 0f, 12f, -8f)
-        val g = r.frame(1000L)
-        assertEquals(0f, g.rotationXDeg, 0f)
-        assertEquals(0f, g.rotationYDeg, 0f)
-    }
-
-    @Test
-    fun withoutAPoseThePhotoKeepsItsLiftScale() {
-        val c = WhoopChoreographer()
-        c.onHand(0.5f, 0.5f)
-        c.onState(GestureState.HOLDING, 0L, 0.5f, 0.5f)
-        c.frame(10L)
-        val withPose = grabbed()
-        withPose.frame(1000L)
-        assertEquals(withPose.frame(1100L).scale, c.frame(1000L).scale, 1e-3f)
+        var t = timing.snapMs + 32L
+        c.onHand(1.0f, 0.0f)
+        repeat(150) {
+            val f = c.frame(t)
+            val dp = hypot(f.handOffsetXDp, f.handOffsetYDp)
+            assertTrue("offset $dp dp exceeded 24 dp", dp <= HandNudgeConfig.MAX_OFFSET_DP + 1e-4f)
+            assertEquals(0.5f, f.x, 1e-4f)
+            assertEquals(0.5f, f.y, 1e-4f)
+            t += 16L
+        }
+        val settled = c.frame(t)
+        assertTrue("expected subtle positive x nudge", settled.handOffsetXDp > 5f)
+        assertTrue("expected subtle negative y nudge", settled.handOffsetYDp < -5f)
     }
 }

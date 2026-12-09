@@ -1,7 +1,6 @@
 package com.fastshare.app.effects
 
 import com.fastshare.app.gesture.GestureState
-import com.fastshare.app.gesture.HandPoseMath
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -11,30 +10,43 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * The grab, carry and release visual (the whoop): the photo snaps onto the hand with a quick
- * overshoot, follows it with a motion trail, and on release streaks off toward the receiver.
- * Pure Kotlin with no Compose or Android types, so every curve is unit-testable.
- * Coordinates are display fractions 0..1 of the Hand Transfer area.
+ * Choreography phases for the sender's carried photo.
+ * The hand is only a trigger; pre-authored curves drive the motion at 60/120 Hz.
  */
-enum class WhoopPhase { IDLE, SNAP, CARRY, FLY, RETURN, BOOMERANG }
+enum class WhoopPhase { IDLE, PRIME, SNAP, CARRY, FLY, RETURN, BOOMERANG }
 
 data class WhoopTiming(
-    val snapMs: Long = 140L,
-    val flyMs: Long = 220L,
+    val primeMs: Long = 130L,
+    val snapMs: Long = 240L,
+    val grabRingMs: Long = 380L,
+    val flyMs: Long = 340L,
     val returnMs: Long = 180L,
-    val trailMs: Long = 150L,
+    val trailMs: Long = 160L,
     val reducedFadeMs: Long = 140L,
-    /** Failed send: the photo is thrown out and comes back like a boomerang. */
+    /** Failed send: the photo arcs out and comes back like a boomerang. */
     val boomerangMs: Long = 520L,
     val boomerangReach: Float = 0.22f,
-    val liftScale: Float = 1.18f,
-    val flyEndScale: Float = 0.7f,
-    val maxTiltDeg: Float = 14f,
-    val flyTargetX: Float = 1.2f
+    val primeScale: Float = 0.89f,
+    val liftScale: Float = 1.15f,
+    val flyEndScale: Float = 0.72f,
+    val flyTargetX: Float = 1.28f,
+    val breathAmplitude: Float = 0.022f,
+    val breathPeriodMs: Long = 2800L
 )
 
 data class TrailGhost(val x: Float, val y: Float, val scale: Float, val alpha: Float)
 
+/** Pre-allocated mutable ghost slot for zero-allocation per-frame rendering. */
+class MutableTrailGhost(var x: Float = 0f, var y: Float = 0f, var scale: Float = 1f, var alpha: Float = 0f) {
+    fun set(x: Float, y: Float, scale: Float, alpha: Float) {
+        this.x = x
+        this.y = y
+        this.scale = scale
+        this.alpha = alpha
+    }
+}
+
+/** Immutable snapshot of one frame; used by tests and pure inspections. */
 data class WhoopFrame(
     val phase: WhoopPhase,
     val x: Float,
@@ -45,28 +57,100 @@ data class WhoopFrame(
     val directionDeg: Float,
     val alpha: Float,
     val trail: List<TrailGhost>,
-    /** Tilt out of the screen that follows the palm; 0 with reduced motion. */
-    val rotationXDeg: Float = 0f,
-    val rotationYDeg: Float = 0f,
-    /**
-     * Scale across the motion while [stretch] is along it. Area-preserving squash and
-     * stretch, so a photo that stretches also thins; 1 when there is no squash.
-     */
-    val across: Float = 1f
+    val handOffsetXDp: Float = 0f,
+    val handOffsetYDp: Float = 0f,
+    val across: Float = 1f,
+    val backdropFraction: Float = 0f,
+    val shadowFraction: Float = 0f,
+    val ringProgress: Float = 0f,
+    val ringAlpha: Float = 0f
 ) {
     val visible: Boolean get() = phase != WhoopPhase.IDLE
 
     companion object {
-        val HIDDEN = WhoopFrame(WhoopPhase.IDLE, 0f, 0f, 1f, 0f, 1f, 0f, 0f, emptyList())
+        val HIDDEN = WhoopFrame(WhoopPhase.IDLE, 0.5f, 0.5f, 1f, 0f, 1f, 0f, 0f, emptyList())
     }
 }
 
-object WhoopCurves {
-    /** Grab and landing spring: one visible hop (peak about 7%), the rest below a quarter of it. */
-    const val SPRING_ZETA = 0.65f
+/** Pre-allocated mutable frame buffer updated in place at 60/120 Hz with zero heap allocations. */
+class MutableWhoopFrame {
+    var phase: WhoopPhase = WhoopPhase.IDLE
+    var x: Float = 0.5f
+    var y: Float = 0.5f
+    var handOffsetXDp: Float = 0f
+    var handOffsetYDp: Float = 0f
+    var scale: Float = 1f
+    var rotationDeg: Float = 0f
+    var stretch: Float = 1f
+    var across: Float = 1f
+    var directionDeg: Float = 0f
+    var alpha: Float = 0f
+    var backdropFraction: Float = 0f
+    var shadowFraction: Float = 0f
+    var ringProgress: Float = 0f
+    var ringAlpha: Float = 0f
+    var trailCount: Int = 0
+    val trail: Array<MutableTrailGhost> = Array(WhoopChoreographer.MAX_GHOSTS) { MutableTrailGhost() }
 
-    /** Periods of the spring inside one phase: 1.6 gives exactly one visible hop (about 7%). */
+    val visible: Boolean get() = phase != WhoopPhase.IDLE
+
+    fun setHidden() {
+        phase = WhoopPhase.IDLE
+        x = 0.5f
+        y = 0.5f
+        handOffsetXDp = 0f
+        handOffsetYDp = 0f
+        scale = 1f
+        rotationDeg = 0f
+        stretch = 1f
+        across = 1f
+        directionDeg = 0f
+        alpha = 0f
+        backdropFraction = 0f
+        shadowFraction = 0f
+        ringProgress = 0f
+        ringAlpha = 0f
+        trailCount = 0
+    }
+
+    fun snapshot(): WhoopFrame {
+        val ghosts = if (trailCount <= 0) {
+            emptyList()
+        } else {
+            List(trailCount) { i ->
+                val g = trail[i]
+                TrailGhost(g.x, g.y, g.scale, g.alpha)
+            }
+        }
+        return WhoopFrame(
+            phase = phase,
+            x = x,
+            y = y,
+            scale = scale,
+            rotationDeg = rotationDeg,
+            stretch = stretch,
+            directionDeg = directionDeg,
+            alpha = alpha,
+            trail = ghosts,
+            handOffsetXDp = handOffsetXDp,
+            handOffsetYDp = handOffsetYDp,
+            across = across,
+            backdropFraction = backdropFraction,
+            shadowFraction = shadowFraction,
+            ringProgress = ringProgress,
+            ringAlpha = ringAlpha
+        )
+    }
+}
+
+/** Pure timing and easing curves for Hand Mode. Zero Android dependencies. */
+object WhoopCurves {
+    /** Grab and landing spring: one visible hop (~7%), subsequent ripples negligible. */
+    const val SPRING_ZETA = 0.65f
     const val SPRING_CYCLES = 1.6f
+
+    private const val PULLBACK_FRACTION = 0.24f
+    private const val PULLBACK_REACH = 0.065f
 
     fun clamp01(v: Float): Float = min(1f, max(0f, v))
 
@@ -89,8 +173,6 @@ object WhoopCurves {
     fun spring(elapsedMs: Long, durationMs: Long): Float {
         if (durationMs <= 0L) return 1f
         val seconds = durationMs / 1000f
-        // One hop inside the phase: omega is tied to the duration (SPRING_CYCLES periods), and the
-        // value is normalised so the phase ends exactly at 1 instead of short of it.
         val omega = SPRING_CYCLES * 2f * PI.toFloat() / seconds
         val end = Spring.position(seconds, SPRING_ZETA, omega)
         if (end <= 0f) return 1f
@@ -103,116 +185,149 @@ object WhoopCurves {
         val c = clamp01(t) - 1f
         return 1f + (overshoot + 1f) * c * c * c + overshoot * c * c
     }
+
+    /**
+     * Gentle sinusoidal breathing around [baseScale], starting smoothly at [baseScale] when [elapsedMs] == 0.
+     */
+    fun breathingScale(elapsedMs: Long, baseScale: Float, amplitude: Float, periodMs: Long): Float {
+        if (periodMs <= 0L || amplitude == 0f) return baseScale
+        val phase = 2.0 * PI * (elapsedMs.toDouble() / periodMs.toDouble())
+        return baseScale * (1f + amplitude * sin(phase).toFloat())
+    }
+
+    /**
+     * Throw horizontal displacement progress: pulls slightly backward in [0..PULLBACK_FRACTION],
+     * passes smoothly through 0, then accelerates rapidly to 1 at t=1.
+     */
+    fun throwProgress(t: Float, pullbackFraction: Float = PULLBACK_FRACTION, pullbackReach: Float = PULLBACK_REACH): Float {
+        val c = clamp01(t)
+        if (c < pullbackFraction && pullbackFraction > 0f) {
+            val pt = c / pullbackFraction
+            return -pullbackReach * sin(PI.toFloat() * pt)
+        }
+        val denom = (1f - pullbackFraction).coerceAtLeast(1e-4f)
+        val lt = (c - pullbackFraction) / denom
+        return 0.25f * lt + 0.75f * lt * lt * lt
+    }
+
+    /** Normalized [0..1] alpha for a single expanding light ring over normalized time [t]. */
+    fun ringAlpha(t: Float): Float {
+        val c = clamp01(t)
+        if (c <= 0f || c >= 1f) return 0f
+        val fadeIn = clamp01(c / 0.14f)
+        val fadeOut = (1f - c) * (1f - c)
+        return fadeIn * fadeOut * 0.85f
+    }
 }
 
-/** Drives one photo through grab, carry and release. Call [frame] once per rendered frame. */
+/**
+ * Drives the sender's photo through prime -> grab snap -> calm breathe carry -> pullback throw / return / boomerang.
+ * Call [render] once per display frame for zero-allocation updates, or [frame] for pure snapshots in tests.
+ */
 class WhoopChoreographer(
     private val timing: WhoopTiming = WhoopTiming(),
     private val reducedMotion: Boolean = false,
-    private val smoothing: CarrySmoothing = CarrySmoothing()
+    nudgeConfig: HandNudgeConfig = HandNudgeConfig()
 ) {
     var phase: WhoopPhase = WhoopPhase.IDLE
         private set
 
     private var phaseStartMs = 0L
+    private var carryStartMs = 0L
+    private var ringStartMs = -1L
     private var lastNowMs = -1L
-    private var fromX = 0f
-    private var fromY = 0f
-    private var originX = 0f
-    private var originY = 0f
+
+    private var originX = 0.5f
+    private var originY = 0.5f
+    private var fromX = 0.5f
+    private var fromY = 0.5f
+    private var curX = 0.5f
+    private var curY = 0.5f
+
+    private var fromScale = 1f
+    private var curScale = 1f
+    private var fromBackdrop = 0f
+    private var curBackdrop = 0f
+    private var fromShadow = 0f
+    private var curShadow = 0f
+    private var fromAlpha = 0f
+    private var curAlpha = 0f
+
+    private var fromOffsetXDp = 0f
+    private var fromOffsetYDp = 0f
+    private var curOffsetXDp = 0f
+    private var curOffsetYDp = 0f
+
     private var handX = 0.5f
     private var handY = 0.5f
-    private var curX = 0f
-    private var curY = 0f
-    private var tiltDeg = 0f
-    private var curScale = 1f
-    private var fromScale = 1f
-    private var curPoseRot = 0f
-    private var fromPoseRot = 0f
-    private var handLogSize: Float? = null
-    private var grabLogSize: Float? = null
-    private var handRotation: Float? = null
-    private var grabRotation: Float? = null
-    private var handTiltX = 0f
-    private var handTiltY = 0f
-    private var smoother: CarrySmoother? = null
-    private var carryStill = true
-    private val samples = ArrayDeque<Sample>()
+    private val nudge = HandNudgeSmoother(nudgeConfig)
 
-    /** When the last throw started (-1 when none) and its height, so a late failure can still bring it back. */
     private var flyStartMs = -1L
-    private var flyFromY = 0f
+    private var flyFromY = 0.5f
 
-    private data class Sample(val timeMs: Long, val x: Float, val y: Float, val scale: Float)
+    // Pre-allocated ring buffer for throw trail samples (zero per-frame allocations).
+    private val sampleTimes = LongArray(SAMPLE_CAPACITY)
+    private val sampleX = FloatArray(SAMPLE_CAPACITY)
+    private val sampleY = FloatArray(SAMPLE_CAPACITY)
+    private val sampleScale = FloatArray(SAMPLE_CAPACITY)
+    private var sampleHead = 0
+    private var sampleCount = 0
+
+    private val scratchFrame = MutableWhoopFrame()
 
     fun reset() {
         phase = WhoopPhase.IDLE
-        samples.clear()
+        clearSamples()
         lastNowMs = -1L
-        handLogSize = null
-        grabLogSize = null
-        handRotation = null
-        grabRotation = null
-        handTiltX = 0f
-        handTiltY = 0f
-        curScale = 1f
-        curPoseRot = 0f
+        ringStartMs = -1L
         flyStartMs = -1L
-        smoother = null
-        carryStill = true
+        curX = 0.5f
+        curY = 0.5f
+        curScale = 1f
+        curBackdrop = 0f
+        curShadow = 0f
+        curAlpha = 0f
+        curOffsetXDp = 0f
+        curOffsetYDp = 0f
+        nudge.reset(0.5f, 0.5f)
     }
 
     /**
-     * Palm pose from [com.fastshare.app.gesture.HandPoseTracker]. While a photo is held its scale and
-     * turn follow the palm relative to the moment of the grab (scale clamped to 0.4-2.2).
+     * Hand pose is ignored by design: scale, rotation, and tilt are never taken from the hand.
+     * Kept as an explicit no-op so callers cannot accidentally re-couple noisy palm pose.
      */
-    fun onPose(logPalmSize: Float, rotationDeg: Float, tiltXDeg: Float, tiltYDeg: Float) {
-        handLogSize = logPalmSize
-        handRotation = rotationDeg
-        handTiltX = tiltXDeg
-        handTiltY = tiltYDeg
-        val active = phase == WhoopPhase.SNAP || phase == WhoopPhase.CARRY
-        if (active && grabLogSize == null) {
-            grabLogSize = logPalmSize
-            grabRotation = rotationDeg
-        }
-    }
-
-    private fun poseScale(): Float {
-        val now = handLogSize ?: return 1f
-        val grab = grabLogSize ?: return 1f
-        return HandPoseMath.scaleOf((now - grab).toDouble()).toFloat()
-    }
-
-    private fun poseRotation(): Float {
-        val now = handRotation ?: return 0f
-        val grab = grabRotation ?: return 0f
-        return (now - grab).coerceIn(-MAX_POSE_TURN_DEG, MAX_POSE_TURN_DEG)
-    }
-
-    private fun tiltX(): Float = if (reducedMotion) 0f else handTiltX
-
-    private fun tiltY(): Float = if (reducedMotion) 0f else handTiltY
+    @Suppress("UNUSED_PARAMETER")
+    fun onPose(logPalmSize: Float, rotationDeg: Float, tiltXDeg: Float, tiltYDeg: Float) = Unit
 
     fun onHand(x: Float, y: Float) {
         handX = x
         handY = y
     }
 
-    /** Feed every gesture state; [photoX], [photoY] is where the photo sits before the grab. */
+    /** Feed every gesture state; [photoX], [photoY] is the resting origin of the picked photo. */
     fun onState(state: GestureState, nowMs: Long, photoX: Float, photoY: Float) {
         val active = phase == WhoopPhase.SNAP || phase == WhoopPhase.CARRY
         when {
-            state.carriesPhoto && phase == WhoopPhase.IDLE -> startSnap(nowMs, photoX, photoY)
-            state == GestureState.RELEASED && active -> startLeaving(WhoopPhase.FLY, nowMs)
-            !state.carriesPhoto && state != GestureState.RELEASED && active -> startLeaving(WhoopPhase.RETURN, nowMs)
+            state == GestureState.GRAB_CONFIRMING && (phase == WhoopPhase.IDLE || phase == WhoopPhase.RETURN) -> {
+                startPrime(nowMs, photoX, photoY)
+            }
+            state.carriesPhoto && (phase == WhoopPhase.IDLE || phase == WhoopPhase.PRIME || phase == WhoopPhase.RETURN) -> {
+                startSnap(nowMs, photoX, photoY)
+            }
+            state == GestureState.RELEASED && active -> {
+                startLeaving(WhoopPhase.FLY, nowMs)
+            }
+            !state.carriesPhoto && state != GestureState.RELEASED && active -> {
+                startLeaving(WhoopPhase.RETURN, nowMs)
+            }
+            state != GestureState.GRAB_CONFIRMING && !state.carriesPhoto && phase == WhoopPhase.PRIME -> {
+                startLeaving(WhoopPhase.RETURN, nowMs)
+            }
         }
     }
 
     /**
-     * The send failed after the photo had already flown off: it comes back like a boomerang and
-     * lands where it was picked up. Also when the throw already ended, if the failure comes within
-     * [BOOMERANG_WINDOW_MS]; later than that it is ignored.
+     * The send failed after the photo flew off: it arcs back like a boomerang and lands where it started.
      */
     fun onSendFailed(nowMs: Long) {
         when {
@@ -221,14 +336,21 @@ class WhoopChoreographer(
                 fromX = curX
                 fromY = curY
                 fromScale = curScale
-                fromPoseRot = curPoseRot
+                fromBackdrop = curBackdrop
+                fromShadow = curShadow
+                fromAlpha = curAlpha
+                fromOffsetXDp = curOffsetXDp
+                fromOffsetYDp = curOffsetYDp
             }
-            // A send usually fails after the throw already left the screen: it comes back from where it ended.
             flyStartMs >= 0L && nowMs - flyStartMs <= timing.flyMs + BOOMERANG_WINDOW_MS -> {
                 fromX = timing.flyTargetX
                 fromY = flyFromY
                 fromScale = timing.flyEndScale
-                fromPoseRot = 0f
+                fromBackdrop = 0f
+                fromShadow = 0.6f
+                fromAlpha = 0.9f
+                fromOffsetXDp = 0f
+                fromOffsetYDp = 0f
             }
             else -> return
         }
@@ -236,50 +358,89 @@ class WhoopChoreographer(
         phase = WhoopPhase.BOOMERANG
         phaseStartMs = nowMs
         lastNowMs = nowMs
+        clearSamples()
     }
 
-    fun frame(nowMs: Long): WhoopFrame {
+    /** Zero-allocation frame update writing into [out]. */
+    fun render(nowMs: Long, out: MutableWhoopFrame, maxGhosts: Int = MAX_GHOSTS) {
         if (phase == WhoopPhase.IDLE) {
             lastNowMs = nowMs
-            return WhoopFrame.HIDDEN
+            out.setHidden()
+            return
         }
-        val dtMs = if (lastNowMs < 0) 0L else max(0L, nowMs - lastNowMs)
+        val dtMs = if (lastNowMs < 0L) 0L else max(0L, nowMs - lastNowMs)
         lastNowMs = nowMs
-        val elapsed = nowMs - phaseStartMs
-        val base = when (phase) {
-            WhoopPhase.SNAP -> snapFrame(elapsed)
-            WhoopPhase.CARRY -> carryFrame(dtMs)
-            WhoopPhase.FLY -> flyFrame(elapsed)
-            WhoopPhase.RETURN -> returnFrame(elapsed)
-            WhoopPhase.BOOMERANG -> boomerangFrame(elapsed)
-            WhoopPhase.IDLE -> WhoopFrame.HIDDEN
+        val elapsed = max(0L, nowMs - phaseStartMs)
+
+        when (phase) {
+            WhoopPhase.PRIME -> renderPrime(elapsed, out)
+            WhoopPhase.SNAP -> renderSnap(nowMs, elapsed, dtMs, out)
+            WhoopPhase.CARRY -> renderCarry(nowMs, dtMs, out)
+            WhoopPhase.FLY -> renderFly(nowMs, elapsed, out, maxGhosts)
+            WhoopPhase.RETURN -> renderReturn(elapsed, out)
+            WhoopPhase.BOOMERANG -> renderBoomerang(elapsed, out)
+            WhoopPhase.IDLE -> out.setHidden()
         }
-        if (!base.visible) {
-            samples.clear()
-            return base
-        }
-        return withTrail(base, nowMs)
+    }
+
+    /** Convenience pure snapshot for unit tests. */
+    fun frame(nowMs: Long, maxGhosts: Int = MAX_GHOSTS): WhoopFrame {
+        render(nowMs, scratchFrame, maxGhosts)
+        return scratchFrame.snapshot()
+    }
+
+    private fun startPrime(nowMs: Long, photoX: Float, photoY: Float) {
+        phase = WhoopPhase.PRIME
+        phaseStartMs = nowMs
+        lastNowMs = nowMs
+        flyStartMs = -1L
+        ringStartMs = -1L
+        originX = photoX
+        originY = photoY
+        fromX = CENTER_X
+        fromY = CENTER_Y
+        curX = CENTER_X
+        curY = CENTER_Y
+        fromScale = 1f
+        curScale = 1f
+        fromBackdrop = 0f
+        curBackdrop = 0f
+        fromShadow = 0f
+        curShadow = 0f
+        fromAlpha = 0f
+        curAlpha = 0f
+        fromOffsetXDp = 0f
+        fromOffsetYDp = 0f
+        curOffsetXDp = 0f
+        curOffsetYDp = 0f
+        clearSamples()
     }
 
     private fun startSnap(nowMs: Long, photoX: Float, photoY: Float) {
-        phase = WhoopPhase.SNAP
-        phaseStartMs = nowMs
-        flyStartMs = -1L
-        lastNowMs = nowMs
+        val fromPrime = phase == WhoopPhase.PRIME || phase == WhoopPhase.RETURN
         originX = photoX
         originY = photoY
-        fromX = photoX
-        fromY = photoY
-        curX = photoX
-        curY = photoY
-        tiltDeg = 0f
-        samples.clear()
-        grabLogSize = handLogSize
-        grabRotation = handRotation
-        curScale = 1f
-        curPoseRot = 0f
-        smoother = null
-        carryStill = true
+        fromX = if (fromPrime) curX else photoX
+        fromY = if (fromPrime) curY else photoY
+        fromScale = if (fromPrime) curScale else 1f
+        fromBackdrop = if (fromPrime) curBackdrop else 0f
+        fromShadow = if (fromPrime) curShadow else 0f
+        fromAlpha = if (fromPrime) curAlpha else 0f
+        fromOffsetXDp = 0f
+        fromOffsetYDp = 0f
+        curX = fromX
+        curY = fromY
+        curScale = fromScale
+        curOffsetXDp = 0f
+        curOffsetYDp = 0f
+        nudge.reset(anchorX = handX, anchorY = handY)
+
+        phase = WhoopPhase.SNAP
+        phaseStartMs = nowMs
+        ringStartMs = nowMs
+        flyStartMs = -1L
+        lastNowMs = nowMs
+        clearSamples()
     }
 
     private fun startLeaving(next: WhoopPhase, nowMs: Long) {
@@ -290,207 +451,340 @@ class WhoopChoreographer(
         fromX = curX
         fromY = curY
         fromScale = curScale
-        fromPoseRot = curPoseRot
+        fromBackdrop = curBackdrop
+        fromShadow = curShadow
+        fromAlpha = curAlpha
+        fromOffsetXDp = curOffsetXDp
+        fromOffsetYDp = curOffsetYDp
+        clearSamples()
     }
 
-    private fun snapFrame(elapsed: Long): WhoopFrame {
-        val t = if (reducedMotion || timing.snapMs <= 0L) 1f else WhoopCurves.clamp01(elapsed.toFloat() / timing.snapMs)
-        // A spring, so the photo arrives in the hand with one hop instead of a dead stop.
-        val p = if (reducedMotion) 1f else WhoopCurves.spring(elapsed, timing.snapMs)
-        curX = WhoopCurves.lerp(fromX, handX, p)
-        curY = WhoopCurves.lerp(fromY, handY, p)
-        if (t >= 1f) phase = WhoopPhase.CARRY
-        val scale = WhoopCurves.lerp(1f, timing.liftScale * poseScale(), p)
-        curScale = scale
-        curPoseRot = poseRotation() * p
-        // Squash and stretch: ahead of the spring the photo stretches, behind it squashes, area kept.
-        val (along, across) = if (reducedMotion) {
-            1f to 1f
-        } else {
-            Spring.squashStretch(1f + (p - WhoopCurves.clamp01(t)) * SNAP_SQUASH)
-        }
-        return WhoopFrame(
-            WhoopPhase.SNAP, curX, curY, scale, curPoseRot, along, snapDirectionDeg(), 1f, emptyList(),
-            tiltX() * p, tiltY() * p, across
-        )
-    }
-
-    /** Direction from the photo's origin to the hand, so the squash lies along the travel. */
-    private fun snapDirectionDeg(): Float = atan2(handY - originY, handX - originX) * 180f / PI.toFloat()
-
-    /**
-     * The carry: every channel (position, scale, turn, tilt) is smoothed in real frame time by
-     * [CarrySmoother], so a 20-30 fps camera still draws smoothly at 60 or 120 fps and a still hand
-     * holds the photo still. Squash, lean and trail only appear once the smoother reports motion.
-     */
-    private fun carryFrame(dtMs: Long): WhoopFrame {
-        val target = carryTarget()
+    private fun renderPrime(elapsed: Long, out: MutableWhoopFrame) {
         if (reducedMotion) {
-            smoother = CarrySmoother.at(target, smoothing)
-            curX = target.x
-            curY = target.y
-            curScale = target.scale
-            curPoseRot = target.rotationDeg
-            tiltDeg = 0f
-            return WhoopFrame(
-                WhoopPhase.CARRY, curX, curY, curScale, curPoseRot, 1f, 0f, 1f, emptyList(), 0f, 0f
-            )
+            val t = WhoopCurves.clamp01(elapsed.toFloat() / max(1L, timing.reducedFadeMs))
+            curX = CENTER_X
+            curY = CENTER_Y
+            curScale = 1f
+            curAlpha = WhoopCurves.lerp(0f, 0.7f, t)
+            curBackdrop = 0f
+            curShadow = 0f
+            writeFrame(out, WhoopPhase.PRIME, 1f, 1f, 0f, 0f, 0f, 0f)
+            return
         }
-        // First carry frame: the position continues from where the snap left it; scale, turn and tilt
-        // already equal the snap's end values, so they start on the target.
-        val next = (smoother ?: CarrySmoother.at(target.copy(x = curX, y = curY), smoothing)).step(target, dtMs.toFloat())
-        smoother = next
-        val pose = next.pose
-        curX = pose.x
-        curY = pose.y
-        curScale = pose.scale
-        curPoseRot = pose.rotationDeg
-        // A resting hand gets no lean, no stretch and no trail at all: that is the trembling.
-        val vx = next.x.velocity * 1000f
-        val vy = next.y.velocity * 1000f
-        var stretch = 1f
-        var direction = 0f
-        if (pose.still) {
-            tiltDeg = 0f
-        } else {
-            tiltDeg = (vx * TILT_PER_SPEED).coerceIn(-timing.maxTiltDeg, timing.maxTiltDeg)
-            stretch = 1f + min(MAX_CARRY_STRETCH, pose.speed * STRETCH_PER_SPEED)
-            direction = atan2(vy, vx) * 180f / PI.toFloat()
-        }
-        carryStill = pose.still
-        return WhoopFrame(
-            WhoopPhase.CARRY, curX, curY, curScale, tiltDeg + curPoseRot, stretch, direction, 1f, emptyList(),
-            pose.tiltXDeg, pose.tiltYDeg
-        )
+        val t = WhoopCurves.clamp01(elapsed.toFloat() / max(1L, timing.primeMs))
+        val ease = WhoopCurves.easeOutCubic(t)
+        curX = CENTER_X
+        curY = CENTER_Y
+        curScale = WhoopCurves.lerp(1f, timing.primeScale, ease)
+        curAlpha = WhoopCurves.clamp01(elapsed.toFloat() / PRIME_FADE_MS) * 0.94f
+        curBackdrop = WhoopCurves.lerp(0f, PRIME_BACKDROP, ease)
+        curShadow = WhoopCurves.lerp(0f, PRIME_SHADOW, ease)
+        curOffsetXDp = 0f
+        curOffsetYDp = 0f
+        val (along, across) = Spring.squashStretch(WhoopCurves.lerp(1f, PRIME_SQUASH, ease))
+        writeFrame(out, WhoopPhase.PRIME, along, across, 0f, 0f, 0f, 0f)
     }
 
-    private fun carryTarget(): CarryTarget = CarryTarget(
-        x = handX,
-        y = handY,
-        scale = timing.liftScale * poseScale(),
-        rotationDeg = poseRotation(),
-        tiltXDeg = tiltX(),
-        tiltYDeg = tiltY()
-    )
+    private fun renderSnap(nowMs: Long, elapsed: Long, dtMs: Long, out: MutableWhoopFrame) {
+        if (reducedMotion) {
+            val t = WhoopCurves.clamp01(elapsed.toFloat() / max(1L, timing.reducedFadeMs))
+            curX = CENTER_X
+            curY = CENTER_Y
+            curScale = 1f
+            curAlpha = WhoopCurves.lerp(fromAlpha, 1f, t)
+            curBackdrop = 0f
+            curShadow = 0f
+            curOffsetXDp = 0f
+            curOffsetYDp = 0f
+            if (t >= 1f) {
+                phase = WhoopPhase.CARRY
+                carryStartMs = nowMs
+            }
+            writeFrame(out, WhoopPhase.SNAP, 1f, 1f, 0f, 0f, 0f, 0f)
+            return
+        }
+        val t = if (timing.snapMs <= 0L) 1f else WhoopCurves.clamp01(elapsed.toFloat() / timing.snapMs)
+        val p = WhoopCurves.spring(elapsed, timing.snapMs)
+        val ease = WhoopCurves.easeOutCubic(t)
+        curX = WhoopCurves.lerp(fromX, CENTER_X, p)
+        curY = WhoopCurves.lerp(fromY, CENTER_Y, p)
+        curScale = WhoopCurves.lerp(fromScale, timing.liftScale, p)
+        curAlpha = WhoopCurves.lerp(fromAlpha.coerceAtLeast(0.6f), 1f, WhoopCurves.clamp01(t / 0.35f))
+        curBackdrop = WhoopCurves.lerp(fromBackdrop, 1f, ease)
+        curShadow = WhoopCurves.lerp(fromShadow, 1f, ease)
 
-    private fun flyFrame(elapsed: Long): WhoopFrame {
-        if (reducedMotion) return fadeOut(WhoopPhase.FLY, elapsed)
+        nudge.step(handX, handY, dtMs.toFloat())
+        curOffsetXDp = nudge.offsetXDp * ease
+        curOffsetYDp = nudge.offsetYDp * ease
+
+        val (along, across) = Spring.squashStretch(1f + (p - t) * SNAP_SQUASH)
+        val dir = atan2(CENTER_Y - fromY, CENTER_X - fromX) * 180f / PI.toFloat()
+        val ringT = computeRingT(nowMs)
+        val ringAlpha = WhoopCurves.ringAlpha(ringT)
+
+        if (t >= 1f) {
+            phase = WhoopPhase.CARRY
+            carryStartMs = nowMs
+        }
+        writeFrame(out, WhoopPhase.SNAP, along, across, dir, 0f, ringT, ringAlpha)
+    }
+
+    private fun renderCarry(nowMs: Long, dtMs: Long, out: MutableWhoopFrame) {
+        curX = CENTER_X
+        curY = CENTER_Y
+        curAlpha = 1f
+        if (reducedMotion) {
+            curScale = 1f
+            curBackdrop = 0f
+            curShadow = 0f
+            curOffsetXDp = 0f
+            curOffsetYDp = 0f
+            writeFrame(out, WhoopPhase.CARRY, 1f, 1f, 0f, 0f, 0f, 0f)
+            return
+        }
+        val carryElapsed = max(0L, nowMs - carryStartMs)
+        curScale = WhoopCurves.breathingScale(carryElapsed, timing.liftScale, timing.breathAmplitude, timing.breathPeriodMs)
+        curBackdrop = 1f
+        curShadow = 1f
+        nudge.step(handX, handY, dtMs.toFloat())
+        curOffsetXDp = nudge.offsetXDp
+        curOffsetYDp = nudge.offsetYDp
+
+        val ringT = computeRingT(nowMs)
+        val ringAlpha = WhoopCurves.ringAlpha(ringT)
+        // Calm breathing + soft shadow only: no rotation, no tilt, no squash, no trail.
+        writeFrame(out, WhoopPhase.CARRY, 1f, 1f, 0f, 0f, ringT, ringAlpha)
+    }
+
+    private fun renderFly(nowMs: Long, elapsed: Long, out: MutableWhoopFrame, maxGhosts: Int) {
+        if (reducedMotion) {
+            renderFadeOut(WhoopPhase.FLY, elapsed, out)
+            return
+        }
         if (elapsed >= timing.flyMs) {
             phase = WhoopPhase.IDLE
-            return WhoopFrame.HIDDEN
+            clearSamples()
+            out.setHidden()
+            return
         }
         val t = WhoopCurves.clamp01(elapsed.toFloat() / timing.flyMs)
-        val p = WhoopCurves.easeInCubic(t)
-        val x = WhoopCurves.lerp(fromX, timing.flyTargetX, p)
-        val y = fromY - FLY_ARC * sin(PI.toFloat() * t)
-        val scale = WhoopCurves.lerp(fromScale, timing.flyEndScale, t)
-        val alpha = if (t < FLY_FADE_START) 1f else 1f - (t - FLY_FADE_START) / (1f - FLY_FADE_START)
-        return WhoopFrame(WhoopPhase.FLY, x, y, scale, WhoopCurves.lerp(fromPoseRot, 0f, t), 1f + FLY_STRETCH * t, 0f, alpha, emptyList())
+        val progress = WhoopCurves.throwProgress(t)
+        val travelSpan = timing.flyTargetX - fromX
+        curX = fromX + travelSpan * progress
+
+        val launchStart = 0.24f
+        val launchT = if (t <= launchStart) 0f else (t - launchStart) / (1f - launchStart)
+        curY = fromY - FLY_ARC * sin(PI.toFloat() * launchT)
+
+        if (progress < 0f) {
+            val pullNorm = (-progress / 0.065f).coerceIn(0f, 1f)
+            curScale = fromScale * (1f - 0.06f * pullNorm)
+            curOffsetXDp = fromOffsetXDp
+            curOffsetYDp = fromOffsetYDp
+        } else {
+            curScale = WhoopCurves.lerp(fromScale, timing.flyEndScale, launchT)
+            curOffsetXDp = fromOffsetXDp * (1f - launchT)
+            curOffsetYDp = fromOffsetYDp * (1f - launchT)
+        }
+
+        val stretchVal = if (progress < 0f) {
+            1f - 0.07f * (-progress / 0.065f).coerceIn(0f, 1f)
+        } else {
+            1f + FLY_STRETCH * launchT
+        }
+        val (along, across) = Spring.squashStretch(stretchVal)
+        curAlpha = if (launchT < FLY_FADE_START) 1f else 1f - (launchT - FLY_FADE_START) / (1f - FLY_FADE_START)
+        curBackdrop = WhoopCurves.lerp(fromBackdrop, 0f, WhoopCurves.easeOutCubic(WhoopCurves.clamp01(t / 0.72f)))
+        curShadow = WhoopCurves.lerp(fromShadow, 0.3f, launchT)
+
+        writeFrame(out, WhoopPhase.FLY, along, across, 0f, 0f, 0f, 0f)
+        if (launchT > 0.02f && maxGhosts > 0) {
+            recordAndWriteTrail(nowMs, out, maxGhosts)
+        }
     }
 
-    private fun returnFrame(elapsed: Long): WhoopFrame {
-        if (reducedMotion) return fadeOut(WhoopPhase.RETURN, elapsed)
+    private fun renderReturn(elapsed: Long, out: MutableWhoopFrame) {
+        if (reducedMotion) {
+            renderFadeOut(WhoopPhase.RETURN, elapsed, out)
+            return
+        }
         if (elapsed >= timing.returnMs) {
             phase = WhoopPhase.IDLE
-            return WhoopFrame.HIDDEN
+            out.setHidden()
+            return
         }
         val t = WhoopCurves.clamp01(elapsed.toFloat() / timing.returnMs)
         val p = WhoopCurves.easeOutCubic(t)
-        val x = WhoopCurves.lerp(fromX, originX, p)
-        val y = WhoopCurves.lerp(fromY, originY, p)
-        return WhoopFrame(
-            WhoopPhase.RETURN, x, y,
-            WhoopCurves.lerp(
-                fromScale,
-                1f,
-                p
-            ),
-            WhoopCurves.lerp(fromPoseRot, 0f, p), 1f, 0f, 1f, emptyList()
-        )
+        curX = WhoopCurves.lerp(fromX, originX, p)
+        curY = WhoopCurves.lerp(fromY, originY, p)
+        curScale = WhoopCurves.lerp(fromScale, 1f, p)
+        curAlpha = WhoopCurves.lerp(fromAlpha, 0f, p)
+        curBackdrop = WhoopCurves.lerp(fromBackdrop, 0f, p)
+        curShadow = WhoopCurves.lerp(fromShadow, 0f, p)
+        curOffsetXDp = fromOffsetXDp * (1f - p)
+        curOffsetYDp = fromOffsetYDp * (1f - p)
+        writeFrame(out, WhoopPhase.RETURN, 1f, 1f, 0f, 0f, 0f, 0f)
     }
 
-    /**
-     * Out along the throw, then back to the pick-up point and a short settle there. Reduced motion
-     * keeps it in place and only fades, like the other leaving phases.
-     */
-    private fun boomerangFrame(elapsed: Long): WhoopFrame {
-        if (reducedMotion) return fadeOut(WhoopPhase.BOOMERANG, elapsed)
+    private fun renderBoomerang(elapsed: Long, out: MutableWhoopFrame) {
+        if (reducedMotion) {
+            renderFadeOut(WhoopPhase.BOOMERANG, elapsed, out)
+            return
+        }
         if (elapsed >= timing.boomerangMs) {
             phase = WhoopPhase.IDLE
-            return WhoopFrame.HIDDEN
+            out.setHidden()
+            return
         }
         val t = WhoopCurves.clamp01(elapsed.toFloat() / timing.boomerangMs)
-        // One arc out and back: sin goes 0 -> 1 -> 0 over the phase.
-        val out = sin(PI.toFloat() * t)
+        val arc = sin(PI.toFloat() * t)
         val dx = fromX - originX
         val dy = fromY - originY
         val len = max(1e-4f, hypot(dx, dy))
-        val reach = timing.boomerangReach * out
+        val reach = timing.boomerangReach * arc
         val settle = WhoopCurves.spring(elapsed, timing.boomerangMs)
-        val baseX = WhoopCurves.lerp(fromX, originX, settle)
-        val baseY = WhoopCurves.lerp(fromY, originY, settle)
-        val x = baseX + dx / len * reach
-        val y = baseY + dy / len * reach
-        val scale = WhoopCurves.lerp(fromScale, 1f, settle)
-        val spin = WhoopCurves.lerp(fromPoseRot, 0f, settle) + BOOMERANG_SPIN_DEG * out
-        val alpha = if (t < BOOMERANG_FADE_START) 1f else 1f - (t - BOOMERANG_FADE_START) / (1f - BOOMERANG_FADE_START)
-        return WhoopFrame(WhoopPhase.BOOMERANG, x, y, scale, spin, 1f, 0f, alpha, emptyList())
+        curX = WhoopCurves.lerp(fromX, originX, settle) + dx / len * reach
+        curY = WhoopCurves.lerp(fromY, originY, settle) + dy / len * reach - BOOMERANG_ARC_Y * arc
+        curScale = WhoopCurves.lerp(fromScale, 1f, settle)
+        val spin = BOOMERANG_SPIN_DEG * arc
+        curAlpha = if (t < BOOMERANG_FADE_START) {
+            WhoopCurves.lerp(fromAlpha.coerceAtLeast(0.85f), 1f, WhoopCurves.clamp01(t / 0.15f))
+        } else {
+            1f - (t - BOOMERANG_FADE_START) / (1f - BOOMERANG_FADE_START)
+        }
+        curBackdrop = WhoopCurves.lerp(fromBackdrop, 0f, WhoopCurves.easeOutCubic(t))
+        curShadow = WhoopCurves.lerp(fromShadow, 0.2f, t)
+        curOffsetXDp = fromOffsetXDp * (1f - settle)
+        curOffsetYDp = fromOffsetYDp * (1f - settle)
+        writeFrame(out, WhoopPhase.BOOMERANG, 1f, 1f, 0f, spin, 0f, 0f)
     }
 
-    /** Reduced motion: no travel, only a short fade where the photo was. */
-    private fun fadeOut(which: WhoopPhase, elapsed: Long): WhoopFrame {
+    private fun renderFadeOut(which: WhoopPhase, elapsed: Long, out: MutableWhoopFrame) {
         if (elapsed >= timing.reducedFadeMs) {
             phase = WhoopPhase.IDLE
-            return WhoopFrame.HIDDEN
+            out.setHidden()
+            return
         }
-        val alpha = 1f - elapsed.toFloat() / timing.reducedFadeMs
-        return WhoopFrame(which, fromX, fromY, fromScale, 0f, 1f, 0f, alpha, emptyList())
+        val t = elapsed.toFloat() / max(1L, timing.reducedFadeMs)
+        curAlpha = (1f - t) * fromAlpha.coerceAtLeast(0.7f)
+        curBackdrop = 0f
+        curShadow = 0f
+        curOffsetXDp = 0f
+        curOffsetYDp = 0f
+        writeFrame(out, which, 1f, 1f, 0f, 0f, 0f, 0f)
     }
 
-    private fun withTrail(base: WhoopFrame, nowMs: Long): WhoopFrame {
-        if (reducedMotion) return base
-        // A photo resting in a still hand has no trail: ghosts on an unmoving photo look like fringing.
-        if (base.phase == WhoopPhase.CARRY && carryStill) {
-            samples.clear()
-            samples.addLast(Sample(nowMs, base.x, base.y, base.scale))
-            return base
+    private fun computeRingT(nowMs: Long): Float {
+        if (ringStartMs < 0L || timing.grabRingMs <= 0L) return 0f
+        val elapsed = nowMs - ringStartMs
+        if (elapsed < 0L || elapsed >= timing.grabRingMs) return 0f
+        return WhoopCurves.easeOutCubic(elapsed.toFloat() / timing.grabRingMs)
+    }
+
+    private fun writeFrame(
+        out: MutableWhoopFrame,
+        phase: WhoopPhase,
+        stretch: Float,
+        across: Float,
+        directionDeg: Float,
+        rotationDeg: Float,
+        ringProgress: Float,
+        ringAlpha: Float
+    ) {
+        out.phase = phase
+        out.x = curX
+        out.y = curY
+        out.handOffsetXDp = curOffsetXDp
+        out.handOffsetYDp = curOffsetYDp
+        out.scale = curScale
+        out.rotationDeg = rotationDeg
+        out.stretch = stretch
+        out.across = across
+        out.directionDeg = directionDeg
+        out.alpha = curAlpha
+        out.backdropFraction = curBackdrop
+        out.shadowFraction = curShadow
+        out.ringProgress = ringProgress
+        out.ringAlpha = ringAlpha
+        out.trailCount = 0
+    }
+
+    private fun clearSamples() {
+        sampleHead = 0
+        sampleCount = 0
+    }
+
+    private fun pushSample(nowMs: Long, x: Float, y: Float, scale: Float) {
+        val tail = (sampleHead + sampleCount) % SAMPLE_CAPACITY
+        sampleTimes[tail] = nowMs
+        sampleX[tail] = x
+        sampleY[tail] = y
+        sampleScale[tail] = scale
+        if (sampleCount < SAMPLE_CAPACITY) {
+            sampleCount++
+        } else {
+            sampleHead = (sampleHead + 1) % SAMPLE_CAPACITY
         }
-        samples.addLast(Sample(nowMs, base.x, base.y, base.scale))
-        while (samples.size > 1 && nowMs - samples.first().timeMs > timing.trailMs) samples.removeFirst()
-        val older = samples.toList().dropLast(1)
-            .filter { abs(it.x - base.x) + abs(it.y - base.y) > MIN_GHOST_DISTANCE }
-        val step = max(1, (older.size + MAX_GHOSTS - 1) / MAX_GHOSTS)
-        val ghosts = older.filterIndexed { i, _ -> i % step == 0 }.map {
-            val age = (nowMs - it.timeMs).toFloat() / timing.trailMs
-            TrailGhost(it.x, it.y, it.scale, TRAIL_ALPHA * (1f - age).coerceIn(0f, 1f) * base.alpha)
+        while (sampleCount > 1 && nowMs - sampleTimes[sampleHead] > timing.trailMs) {
+            sampleHead = (sampleHead + 1) % SAMPLE_CAPACITY
+            sampleCount--
         }
-        return base.copy(trail = ghosts)
+    }
+
+    private fun recordAndWriteTrail(nowMs: Long, out: MutableWhoopFrame, maxGhosts: Int) {
+        pushSample(nowMs, out.x, out.y, out.scale)
+        val limit = min(maxGhosts, MAX_GHOSTS)
+        if (sampleCount <= 1 || limit <= 0) {
+            out.trailCount = 0
+            return
+        }
+        var written = 0
+        // Walk older samples (excluding the latest sample at sampleCount - 1) from oldest to newest.
+        val olderCount = sampleCount - 1
+        val step = max(1, (olderCount + limit - 1) / limit)
+        var i = 0
+        while (i < olderCount && written < limit) {
+            val idx = (sampleHead + i) % SAMPLE_CAPACITY
+            val sx = sampleX[idx]
+            val sy = sampleY[idx]
+            if (abs(sx - out.x) + abs(sy - out.y) > MIN_GHOST_DISTANCE) {
+                val age = (nowMs - sampleTimes[idx]).toFloat() / max(1L, timing.trailMs)
+                val ghostAlpha = TRAIL_ALPHA * (1f - age).coerceIn(0f, 1f) * out.alpha
+                out.trail[written].set(sx, sy, sampleScale[idx], ghostAlpha)
+                written++
+            }
+            i += step
+        }
+        out.trailCount = written
     }
 
     internal companion object {
-        const val TILT_PER_SPEED = 12f
-        const val STRETCH_PER_SPEED = 0.2f
-        const val MAX_CARRY_STRETCH = 0.3f
+        const val CENTER_X = 0.5f
+        const val CENTER_Y = 0.5f
+        const val PRIME_FADE_MS = 60f
+        const val PRIME_BACKDROP = 0.16f
+        const val PRIME_SHADOW = 0.35f
+        const val PRIME_SQUASH = 0.93f
+        const val SNAP_SQUASH = 0.45f
         const val FLY_ARC = 0.04f
-        const val FLY_FADE_START = 0.75f
-        const val FLY_STRETCH = 0.8f
-        const val MIN_GHOST_DISTANCE = 0.004f
-        const val MAX_GHOSTS = 6
-        const val TRAIL_ALPHA = 0.45f
-        const val MAX_POSE_TURN_DEG = 180f
-        const val SNAP_SQUASH = 0.9f
+        const val FLY_FADE_START = 0.72f
+        const val FLY_STRETCH = 0.55f
+        const val MIN_GHOST_DISTANCE = 0.005f
+        const val MAX_GHOSTS = 4
+        const val SAMPLE_CAPACITY = 24
+        const val TRAIL_ALPHA = 0.42f
         const val BOOMERANG_SPIN_DEG = 28f
-        const val BOOMERANG_FADE_START = 0.82f
-
-        /** A failure later than this after the throw ended is only reported, the photo does not come back. */
+        const val BOOMERANG_ARC_Y = 0.05f
+        const val BOOMERANG_FADE_START = 0.80f
         const val BOOMERANG_WINDOW_MS = 3_000L
     }
 }
 
 data class LandingTiming(
-    val flightMs: Long = 200L,
-    val impactMs: Long = 240L,
-    val startX: Float = -0.25f,
+    val flightMs: Long = 240L,
+    val impactMs: Long = 340L,
+    val startX: Float = 0.5f,
+    val startY: Float = -0.25f,
     val targetX: Float = 0.5f,
     val targetY: Float = 0.5f
 )
@@ -499,51 +793,151 @@ data class LandingFrame(
     val x: Float,
     val y: Float,
     val scale: Float,
-    val shakeX: Float,
+    val hopY: Float,
+    val stretch: Float,
+    val across: Float,
     val alpha: Float,
     val ring: Float,
+    val ringAlpha: Float,
     val trail: List<TrailGhost>,
     val settled: Boolean
 )
 
-/** Receiver side: the photo streaks in from the sender edge, decelerates, lands with a soft impact. */
+/** Pre-allocated mutable landing frame for zero-allocation receiver animations. */
+class MutableLandingFrame {
+    var x: Float = 0.5f
+    var y: Float = 0.5f
+    var scale: Float = 1f
+    var hopY: Float = 0f
+    var stretch: Float = 1f
+    var across: Float = 1f
+    var alpha: Float = 0f
+    var ring: Float = 0f
+    var ringAlpha: Float = 0f
+    var trailCount: Int = 0
+    val trail: Array<MutableTrailGhost> = Array(WhoopLanding.GHOSTS) { MutableTrailGhost() }
+    var settled: Boolean = false
+
+    fun reset() {
+        x = 0.5f
+        y = 0.5f
+        scale = 1f
+        hopY = 0f
+        stretch = 1f
+        across = 1f
+        alpha = 0f
+        ring = 0f
+        ringAlpha = 0f
+        trailCount = 0
+        settled = false
+    }
+
+    fun snapshot(): LandingFrame {
+        val ghosts = if (trailCount <= 0) {
+            emptyList()
+        } else {
+            List(trailCount) { i ->
+                val g = trail[i]
+                TrailGhost(g.x, g.y, g.scale, g.alpha)
+            }
+        }
+        return LandingFrame(x, y, scale, hopY, stretch, across, alpha, ring, ringAlpha, ghosts, settled)
+    }
+}
+
+/**
+ * Receiver side: the photo drops in from the top edge, decelerates, lands with a single hop
+ * and an expanding wave ripple.
+ */
 object WhoopLanding {
-    private const val START_SCALE = 0.7f
+    private const val START_SCALE = 0.72f
     private const val PEAK_SCALE = 1.12f
-    private const val FADE_IN_FRACTION = 0.2f
-    private const val GHOSTS = 4
+    private const val FLIGHT_STRETCH = 1.18f
+    private const val FADE_IN_FRACTION = 0.22f
+    const val GHOSTS = 4
     private const val GHOST_LAG = 0.06f
-    private const val SHAKE_AMPLITUDE = 0.012f
+    private const val HOP_AMPLITUDE = 0.026f
     private const val REDUCED_FADE_MS = 140L
 
-    fun frame(elapsedMs: Long, reducedMotion: Boolean = false, timing: LandingTiming = LandingTiming()): LandingFrame {
+    /** Zero-allocation frame evaluation writing into [out]. */
+    fun render(
+        elapsedMs: Long,
+        reducedMotion: Boolean = false,
+        maxGhosts: Int = GHOSTS,
+        timing: LandingTiming = LandingTiming(),
+        out: MutableLandingFrame
+    ) {
         val e = max(0L, elapsedMs)
         if (reducedMotion) {
             val a = WhoopCurves.clamp01(e.toFloat() / REDUCED_FADE_MS)
-            return LandingFrame(timing.targetX, timing.targetY, 1f, 0f, a, 0f, emptyList(), e >= REDUCED_FADE_MS)
+            out.x = timing.targetX
+            out.y = timing.targetY
+            out.scale = 1f
+            out.hopY = 0f
+            out.stretch = 1f
+            out.across = 1f
+            out.alpha = a
+            out.ring = 0f
+            out.ringAlpha = 0f
+            out.trailCount = 0
+            out.settled = e >= REDUCED_FADE_MS
+            return
         }
         if (e < timing.flightMs) {
-            val t = e.toFloat() / timing.flightMs
+            val t = e.toFloat() / max(1L, timing.flightMs)
             val p = WhoopCurves.easeOutCubic(t)
             val scale = WhoopCurves.lerp(START_SCALE, PEAK_SCALE, p)
             val alpha = WhoopCurves.clamp01(t / FADE_IN_FRACTION)
-            val ghosts = (1..GHOSTS).map { i ->
-                val gp = WhoopCurves.easeOutCubic(max(0f, t - i * GHOST_LAG))
-                TrailGhost(
+            val (along, across) = Spring.squashStretch(WhoopCurves.lerp(FLIGHT_STRETCH, 1f, p))
+            val ghosts = min(maxGhosts.coerceAtLeast(0), GHOSTS)
+            for (i in 0 until ghosts) {
+                val gp = WhoopCurves.easeOutCubic(max(0f, t - (i + 1) * GHOST_LAG))
+                out.trail[i].set(
                     WhoopCurves.lerp(timing.startX, timing.targetX, gp),
-                    timing.targetY,
+                    WhoopCurves.lerp(timing.startY, timing.targetY, gp),
                     scale,
-                    0.4f * (1f - i / (GHOSTS + 1f)) * alpha
+                    0.38f * (1f - (i + 1) / (GHOSTS + 1f)) * alpha
                 )
             }
-            return LandingFrame(WhoopCurves.lerp(timing.startX, timing.targetX, p), timing.targetY, scale, 0f, alpha, 0f, ghosts, false)
+            out.x = WhoopCurves.lerp(timing.startX, timing.targetX, p)
+            out.y = WhoopCurves.lerp(timing.startY, timing.targetY, p)
+            out.scale = scale
+            out.hopY = 0f
+            out.stretch = along
+            out.across = across
+            out.alpha = alpha
+            out.ring = 0f
+            out.ringAlpha = 0f
+            out.trailCount = ghosts
+            out.settled = false
+            return
         }
-        val u = WhoopCurves.clamp01((e - timing.flightMs).toFloat() / timing.impactMs)
-        // One hop: the spring overshoots once and settles, instead of shaking several times.
-        val hop = WhoopCurves.spring(e - timing.flightMs, timing.impactMs)
+        val impactElapsed = e - timing.flightMs
+        val u = WhoopCurves.clamp01(impactElapsed.toFloat() / max(1L, timing.impactMs))
+        val hop = WhoopCurves.spring(impactElapsed, timing.impactMs)
         val rest = 1f - hop
-        val scale = 1f + (PEAK_SCALE - 1f) * rest
-        val shake = SHAKE_AMPLITUDE * rest
-        return LandingFrame(timing.targetX, timing.targetY, scale, shake, 1f, u, emptyList(), u >= 1f)
+        out.x = timing.targetX
+        out.y = timing.targetY
+        out.scale = 1f + (PEAK_SCALE - 1f) * rest
+        out.hopY = HOP_AMPLITUDE * rest
+        out.stretch = 1f
+        out.across = 1f
+        out.alpha = 1f
+        out.ring = WhoopCurves.easeOutCubic(u)
+        out.ringAlpha = (1f - u) * (1f - u) * 0.75f
+        out.trailCount = 0
+        out.settled = u >= 1f
+    }
+
+    /** Convenience pure snapshot for unit tests. */
+    fun frame(
+        elapsedMs: Long,
+        reducedMotion: Boolean = false,
+        timing: LandingTiming = LandingTiming(),
+        maxGhosts: Int = GHOSTS
+    ): LandingFrame {
+        val out = MutableLandingFrame()
+        render(elapsedMs, reducedMotion, maxGhosts, timing, out)
+        return out.snapshot()
     }
 }

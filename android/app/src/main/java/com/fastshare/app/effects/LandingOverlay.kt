@@ -102,8 +102,8 @@ private fun LandingLayer(
                     IntOffset.Zero
                 } else {
                     val g = if (index >= 0) f.trail.getOrNull(index) else null
-                    val x = (g?.x ?: f.x) + (if (index < 0) f.shakeX else 0f)
-                    val y = g?.y ?: f.y
+                    val x = g?.x ?: f.x
+                    val y = (g?.y ?: f.y) + (if (index < 0) f.hopY else 0f)
                     IntOffset((x * w - sizePx / 2f).roundToInt(), (y * h - sizePx / 2f).roundToInt())
                 }
             }
