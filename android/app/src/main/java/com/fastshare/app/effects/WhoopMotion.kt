@@ -481,7 +481,9 @@ class WhoopChoreographer(
         curShadow = WhoopCurves.lerp(0f, PRIME_SHADOW, ease)
         curOffsetXDp = 0f
         curOffsetYDp = 0f
-        val (along, across) = Spring.squashStretch(WhoopCurves.lerp(1f, PRIME_SQUASH, ease))
+        val squash = WhoopCurves.lerp(1f, PRIME_SQUASH, ease)
+        val along = Spring.squashAlong(squash)
+        val across = Spring.squashAcross(squash)
         writeFrame(out, WhoopPhase.PRIME, along, across, 0f, 0f, 0f, 0f)
     }
 
@@ -517,7 +519,11 @@ class WhoopChoreographer(
         curOffsetXDp = nudge.offsetXDp * ease
         curOffsetYDp = nudge.offsetYDp * ease
 
-        val (along, across) = Spring.squashStretch(1f + (p - t) * SNAP_SQUASH)
+        val squash = 1f + (p - t) * SNAP_SQUASH
+
+        val along = Spring.squashAlong(squash)
+
+        val across = Spring.squashAcross(squash)
         val dir = atan2(CENTER_Y - fromY, CENTER_X - fromX) * 180f / PI.toFloat()
         val ringT = computeRingT(nowMs)
         val ringAlpha = WhoopCurves.ringAlpha(ringT)
@@ -592,7 +598,9 @@ class WhoopChoreographer(
         } else {
             1f + FLY_STRETCH * launchT
         }
-        val (along, across) = Spring.squashStretch(stretchVal)
+        val squash = stretchVal
+        val along = Spring.squashAlong(squash)
+        val across = Spring.squashAcross(squash)
         curAlpha = if (launchT < FLY_FADE_START) 1f else 1f - (launchT - FLY_FADE_START) / (1f - FLY_FADE_START)
         curBackdrop = WhoopCurves.lerp(fromBackdrop, 0f, WhoopCurves.easeOutCubic(WhoopCurves.clamp01(t / 0.72f)))
         curShadow = WhoopCurves.lerp(fromShadow, 0.3f, launchT)
@@ -888,7 +896,9 @@ object WhoopLanding {
             val p = WhoopCurves.easeOutCubic(t)
             val scale = WhoopCurves.lerp(START_SCALE, PEAK_SCALE, p)
             val alpha = WhoopCurves.clamp01(t / FADE_IN_FRACTION)
-            val (along, across) = Spring.squashStretch(WhoopCurves.lerp(FLIGHT_STRETCH, 1f, p))
+            val squash = WhoopCurves.lerp(FLIGHT_STRETCH, 1f, p)
+            val along = Spring.squashAlong(squash)
+            val across = Spring.squashAcross(squash)
             val ghosts = min(maxGhosts.coerceAtLeast(0), GHOSTS)
             for (i in 0 until ghosts) {
                 val gp = WhoopCurves.easeOutCubic(max(0f, t - (i + 1) * GHOST_LAG))

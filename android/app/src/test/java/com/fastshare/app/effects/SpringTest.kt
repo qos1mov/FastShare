@@ -56,4 +56,16 @@ class SpringTest {
         assertEquals(3f, Spring.squashStretch(99f).first, 1e-6f)
         assertTrue(Spring.position(0.1f, 0f, 0f) in 0f..1.5f)
     }
+
+    @Test
+    fun allocationFreeSquashMatchesThePairVersion() {
+        for (amount in listOf(0f, 0.5f, 0.93f, 1f, 1.18f, 1.55f, 99f)) {
+            val (along, across) = Spring.squashStretch(amount)
+            assertEquals(along, Spring.squashAlong(amount), 0f)
+            assertEquals(across, Spring.squashAcross(amount), 0f)
+            val a = Spring.squashAlong(amount)
+            val c = Spring.squashAcross(amount)
+            assertEquals(1f, a * c * c, 1e-4f)
+        }
+    }
 }

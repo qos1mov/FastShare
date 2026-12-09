@@ -33,8 +33,14 @@ object Spring {
      * Squash and stretch that preserves area: a scale of [amount] along the motion means
      * 1/sqrt(scale) across it. Returns along-axis first, then across-axis.
      */
-    fun squashStretch(amount: Float): Pair<Float, Float> {
-        val along = amount.coerceIn(0.2f, 3f)
-        return along to 1f / sqrt(along)
-    }
+    fun squashStretch(amount: Float): Pair<Float, Float> = squashAlong(amount) to squashAcross(amount)
+
+    /** Along-axis scale of [squashStretch] without allocating; safe to call every display frame. */
+    fun squashAlong(amount: Float): Float = amount.coerceIn(MIN_SQUASH, MAX_SQUASH)
+
+    /** Across-axis scale of [squashStretch] without allocating: 1/sqrt(along), so area is kept. */
+    fun squashAcross(amount: Float): Float = 1f / sqrt(squashAlong(amount))
+
+    private const val MIN_SQUASH = 0.2f
+    private const val MAX_SQUASH = 3f
 }
