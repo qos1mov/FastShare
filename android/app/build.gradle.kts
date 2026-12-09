@@ -51,6 +51,9 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
 
+        // MediaPipe ships ~70 MB of native code for 4 ABIs; real phones need arm64 only.
+        ndk { abiFilters += "arm64-v8a" }
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         vectorDrawables {
@@ -117,6 +120,8 @@ android {
     }
 
     packaging {
+        // Compress native libs inside the APK (smaller download).
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
