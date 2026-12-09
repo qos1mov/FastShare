@@ -160,7 +160,7 @@ dependencies {
     testImplementation("androidx.test:core:1.7.0")
     testImplementation("androidx.test.ext:junit:1.3.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
-    testImplementation("io.mockk:mockk:1.13.13")
+    testImplementation("io.mockk:mockk:1.14.13")
     // Test-only: builds throwaway LAN certificates for the pinned TLS tests (no key material is committed).
     testImplementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
