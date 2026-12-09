@@ -65,12 +65,12 @@ fun WhoopOverlay(
         var slowReported = false
         var wasVisible = false
         while (true) {
+            if (choreographer.phase == WhoopPhase.IDLE && !wasVisible) {
+                // Idle: request no frames at all until a phase starts.
+                prevMs = -1L
+                choreographer.awaitActive()
+            }
             withFrameMillis { now ->
-                val active = choreographer.phase != WhoopPhase.IDLE
-                if (!active && !wasVisible) {
-                    prevMs = -1L
-                    return@withFrameMillis
-                }
                 val prof = currentProfile.value
                 choreographer.render(now, frame, prof.maxGhosts)
                 backdropProgress?.floatValue = if (prof.enableBackdropDim) frame.backdropFraction else 0f

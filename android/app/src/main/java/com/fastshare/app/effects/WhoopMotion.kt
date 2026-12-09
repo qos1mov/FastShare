@@ -8,6 +8,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.coroutines.channels.Channel
 
 /**
  * Choreography phases for the sender's carried photo.
@@ -275,6 +276,21 @@ class WhoopChoreographer(
 
     private val scratchFrame = MutableWhoopFrame()
 
+    /** Conflated wake signal: the overlay sleeps (no vsync requests) until a phase starts. */
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+
+    /** Suspends without requesting frames while [phase] is IDLE; returns once a phase starts. */
+    suspend fun awaitActive() {
+        while (phase == WhoopPhase.IDLE) wake.receive()
+    }
+
+    /** True when a phase started since the last [awaitActive] or [consumeWake]; for tests. */
+    fun consumeWake(): Boolean = wake.tryReceive().isSuccess
+
+    private fun signalWake() {
+        wake.trySend(Unit)
+    }
+
     fun reset() {
         phase = WhoopPhase.IDLE
         clearSamples()
@@ -356,6 +372,7 @@ class WhoopChoreographer(
         }
         flyStartMs = -1L
         phase = WhoopPhase.BOOMERANG
+        signalWake()
         phaseStartMs = nowMs
         lastNowMs = nowMs
         clearSamples()
@@ -391,6 +408,7 @@ class WhoopChoreographer(
 
     private fun startPrime(nowMs: Long, photoX: Float, photoY: Float) {
         phase = WhoopPhase.PRIME
+        signalWake()
         phaseStartMs = nowMs
         lastNowMs = nowMs
         flyStartMs = -1L
@@ -436,6 +454,7 @@ class WhoopChoreographer(
         nudge.reset(anchorX = handX, anchorY = handY)
 
         phase = WhoopPhase.SNAP
+        signalWake()
         phaseStartMs = nowMs
         ringStartMs = nowMs
         flyStartMs = -1L

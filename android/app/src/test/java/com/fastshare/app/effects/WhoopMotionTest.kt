@@ -250,4 +250,15 @@ class WhoopMotionTest {
         assertEquals(0f, b.ringAlpha, 0f)
         assertTrue(WhoopLanding.frame(200L, reducedMotion = true).settled)
     }
+
+    @Test
+    fun idleChoreographerSignalsWakeOnlyWhenAPhaseStarts() {
+        val c = WhoopChoreographer(timing = timing)
+        assertFalse(c.consumeWake())
+        c.onState(GestureState.HAND_DETECTED, 0L, 0.5f, 0.5f)
+        assertFalse("hand alone must not wake the frame loop", c.consumeWake())
+        c.onState(GestureState.GRAB_CONFIRMING, 10L, 0.5f, 0.5f)
+        assertTrue(c.consumeWake())
+        assertFalse(c.consumeWake())
+    }
 }
