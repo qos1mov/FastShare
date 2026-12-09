@@ -21,7 +21,7 @@ State at the end of the final production mission. Numbers are measured after the
 | Release APK delivered | GitHub release on every push to main; also published by the home server and zipped to the user's drive | met |
 | Clean-clone build from docs | docs/REVIEW.md | met |
 | Mandatory in-app update | backend serves the newest release as mandatory; app blocks with no Later action; tested with mutants | met (install on a phone NOT VERIFIED) |
-| CI, CodeQL, dependency review, Dependabot | CI green on main; CodeQL and dependency review run from this push on | met |
+| CI, CodeQL, dependency review, Dependabot | CI green on main (one workflow per push); CodeQL runs on pull requests and weekly; dependency review on pull requests | met |
 | Merge and release | the user asked for direct pushes to main; each push publishes a release | done at the user's request |
 
 ## NOT VERIFIED (needs real phones, camera or hands)

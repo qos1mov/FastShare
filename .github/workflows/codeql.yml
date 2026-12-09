@@ -1,8 +1,7 @@
 name: CodeQL
 
 on:
-  push:
-    branches: [main]
+  # No push trigger: CI is the only workflow a push to main starts. CodeQL covers every pull request and runs weekly.
   pull_request:
   schedule:
     - cron: "17 3 * * 1"

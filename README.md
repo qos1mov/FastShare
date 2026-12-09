@@ -20,7 +20,7 @@ https://github.com/qos1mov/FastShare
 |------|--------|
 | FastAPI backend (devices, pairing, transfers, WebSocket, gesture correlation, update metadata) | Implemented, unit and integration tested (line coverage over 90%) |
 | Android app (Gallery, Devices, Hand Mode, mandatory updates) | Implemented, unit and Robolectric tested; lint 0 warnings |
-| CI, CodeQL, dependency review, Dependabot | Running on GitHub; every push to `main` publishes a signed release |
+| CI, CodeQL, dependency review, Dependabot | CI runs on every push to `main` and publishes a signed release; CodeQL runs on pull requests and weekly |
 | Home server over Tailscale Funnel | Running; public smoke test in `scripts/smoke_public.py` |
 | Physical-device testing | Not verified until reported from real phones |
 
@@ -69,7 +69,9 @@ Set `ANDROID_HOME` or `sdk.dir` in an untracked `local.properties`. Details: `do
 - [Google Play readiness](docs/PLAY_STORE.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 - [Device compatibility](docs/DEVICE_COMPATIBILITY.md)
-- [Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
+- [Project status](docs/PROJECT_STATUS.md)
+- [Final report](docs/FINAL_REPORT.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 

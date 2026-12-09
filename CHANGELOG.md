@@ -9,6 +9,16 @@ Every push to `main` publishes a signed release `v0.1.N` (see docs/RELEASE.md). 
 - Android lint: 0 errors, 0 warnings; the two remaining warning ids are justified in android/app/lint.xml.
 - Docs: CHANGELOG, third-party notices, operations runbook, Play Store checklist.
 
+## v0.1.133 onward
+
+- Hand Mode preload: the sender encrypts and uploads a preview and the photo on grab; the receiver verifies the hash before saving.
+- Direct Wi-Fi path: NSD discovery of paired phones, a pinned TLS server and client, raced against the server relay; the server publishes a first-wins certificate pin per device.
+- Motion and feel: the held photo follows the palm pose with a One Euro filter and short prediction, spring motion for grab, landing and a failed send, glass behind the photo, haptics and ringer-aware sound.
+- Smoothness: sub-pixel `graphicsLayer` carry with no recomposition per frame, zero-allocation overlays, AGSL ring shader with warm-up, sound bank, blur pool, adaptive effects and a frame-budget monitor.
+- Brand: new monochrome app icon (adaptive, with a themed layer), system splash, and a short animated splash.
+- CI: CodeQL now runs on pull requests and weekly instead of on every push, so a push to `main` starts one workflow.
+- Docs: stale status files removed; `docs/PROJECT_STATUS.md` rewritten.
+
 ## v0.1.132
 
 - Every newer release blocks the app until it is installed: no Later action, back is consumed, the check runs on every resume. An offline first check still opens the app.
