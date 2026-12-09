@@ -20,6 +20,8 @@ enum class HapticCue { NONE, PRIME, GRAB, RELEASE, LAND, CANCEL }
 object HapticCues {
     fun forTransition(previous: GestureState, next: GestureState): HapticCue = when {
         previous == next -> HapticCue.NONE
+        !previous.carriesPhoto && previous != GestureState.GRAB_CONFIRMING && next == GestureState.GRAB_CONFIRMING ->
+            HapticCue.PRIME
         !previous.carriesPhoto && next == GestureState.HOLDING -> HapticCue.GRAB
         previous.carriesPhoto && next == GestureState.RELEASED -> HapticCue.RELEASE
         previous.carriesPhoto && next == GestureState.CANCELLED -> HapticCue.CANCEL

@@ -42,6 +42,8 @@ class HandDropLogicTest {
 
     @Test
     fun hapticOnGrabReleaseAndCancelOnly() {
+        assertEquals(HapticCue.PRIME, HapticCues.forTransition(GestureState.IDLE, GestureState.GRAB_CONFIRMING))
+        assertEquals(HapticCue.NONE, HapticCues.forTransition(GestureState.GRAB_CONFIRMING, GestureState.GRAB_CONFIRMING))
         assertEquals(HapticCue.GRAB, HapticCues.forTransition(GestureState.GRAB_CONFIRMING, GestureState.HOLDING))
         assertEquals(HapticCue.RELEASE, HapticCues.forTransition(GestureState.RELEASE_CONFIRMING, GestureState.RELEASED))
         assertEquals(HapticCue.CANCEL, HapticCues.forTransition(GestureState.HOLDING, GestureState.CANCELLED))
