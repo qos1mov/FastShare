@@ -55,3 +55,6 @@ backend/var/
 .coverage.*
 htmlcov/
 coverage.xml
+
+# Large demo video (exceeds GitHub 100 MB limit)
+Product/Videos/

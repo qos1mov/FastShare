@@ -51,8 +51,8 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
 
-        // MediaPipe ships ~70 MB of native code for 4 ABIs; real phones need arm64 only.
-        ndk { abiFilters += "arm64-v8a" }
+        // MediaPipe ships ~70 MB of native code for 4 ABIs; x86/x86_64 are emulator-only, so keep real-phone ABIs.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
