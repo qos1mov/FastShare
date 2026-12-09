@@ -77,7 +77,7 @@ class StallCancelDedupeTest {
         session.cancelHeld()
         session.awaitIdle()
         assertEquals(listOf("create:7", "cancel"), port.calls)
-        assertEquals(listOf(HapticCue.GRAB, HapticCue.CANCEL), cues.filter { it != HapticCue.NONE })
+        assertEquals(listOf(HapticCue.PRIME, HapticCue.GRAB, HapticCue.CANCEL), cues.filter { it != HapticCue.NONE })
         assertEquals(1, cues.count { it == HapticCue.CANCEL })
         assertEquals(1, statuses.count { it == DropStatusKind.CANCELLED })
     }
