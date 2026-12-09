@@ -92,7 +92,8 @@ fun LandingOverlay(
                     }
                 }
                 prevMs = now
-                if (!impacted && elapsed >= timing.flightMs) {
+                val impactAt = if (reducedMotion) 0L else timing.flightMs
+                if (!impacted && elapsed >= impactAt) {
                     impacted = true
                     impact.value()
                 }
@@ -117,6 +118,8 @@ fun LandingOverlay(
         val sizePx = with(LocalDensity.current) { (photoSize + LANDING_EDGE * 2).toPx() }
         val shadowPx = effectsProfile.shadowDp * density
         val enableRing = effectsProfile.enableRing
+        val strokePx = RING_STROKE_DP * density
+        val ringStroke = remember(strokePx) { Stroke(width = strokePx) }
 
         if (token != 0) {
             Box(
@@ -128,7 +131,6 @@ fun LandingOverlay(
                         val cx = frame.x * w
                         val cy = (frame.y + frame.hopY) * h
                         val radius = sizePx * (RING_START_FACTOR + RING_SPAN_FACTOR * frame.ring)
-                        val strokePx = RING_STROKE_DP * density
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ringBrush is AgslRingBrush) {
                             ringBrush.update(cx, cy, radius, strokePx * 1.8f, frame.ringAlpha)
                             drawCircle(
@@ -142,7 +144,7 @@ fun LandingOverlay(
                                 radius = radius,
                                 center = Offset(cx, cy),
                                 alpha = frame.ringAlpha,
-                                style = Stroke(width = strokePx)
+                                style = ringStroke
                             )
                         }
                     }
@@ -214,8 +216,8 @@ private fun LandingLayer(
                 } else {
                     translationX = frame.x * w - sizePx / 2f
                     translationY = (frame.y + frame.hopY) * h - sizePx / 2f
-                    scaleX = frame.scale * frame.stretch
-                    scaleY = frame.scale * frame.across
+                    scaleX = frame.scale * frame.across
+                    scaleY = frame.scale * frame.stretch
                     alpha = frame.alpha.coerceIn(0f, 1f)
                     shape = LandingEdgeShape
                     clip = false

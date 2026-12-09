@@ -63,8 +63,14 @@ fun WhoopOverlay(
         }
         var prevMs = -1L
         var slowReported = false
+        var wasVisible = false
         while (true) {
             withFrameMillis { now ->
+                val active = choreographer.phase != WhoopPhase.IDLE
+                if (!active && !wasVisible) {
+                    prevMs = -1L
+                    return@withFrameMillis
+                }
                 val prof = currentProfile.value
                 choreographer.render(now, frame, prof.maxGhosts)
                 backdropProgress?.floatValue = if (prof.enableBackdropDim) frame.backdropFraction else 0f
@@ -76,7 +82,8 @@ fun WhoopOverlay(
                     }
                 }
                 prevMs = if (frame.visible) now else -1L
-                frameTick.longValue = now
+                wasVisible = frame.visible
+                frameTick.longValue += 1L
             }
         }
     }
@@ -95,6 +102,8 @@ fun WhoopOverlay(
         val maxGhosts = effectsProfile.maxGhosts
         val enableRing = effectsProfile.enableRing
         val enableBackdrop = effectsProfile.enableBackdropDim
+        val strokePx = RING_STROKE_DP * density
+        val ringStroke = remember(strokePx) { Stroke(width = strokePx) }
 
         val mainTransform = remember { MutableLayerTransform() }
         val ghostTransforms = remember { Array(WhoopChoreographer.MAX_GHOSTS) { MutableLayerTransform() } }
@@ -124,7 +133,6 @@ fun WhoopOverlay(
                     val cx = frame.x * w + frame.handOffsetXDp * density
                     val cy = frame.y * h + frame.handOffsetYDp * density
                     val radius = sizePx * (RING_START_FACTOR + RING_SPAN_FACTOR * frame.ringProgress)
-                    val strokePx = RING_STROKE_DP * density
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ringBrush is AgslRingBrush) {
                         ringBrush.update(cx, cy, radius, strokePx * 1.8f, frame.ringAlpha)
                         drawCircle(
@@ -138,7 +146,7 @@ fun WhoopOverlay(
                             radius = radius,
                             center = Offset(cx, cy),
                             alpha = frame.ringAlpha,
-                            style = Stroke(width = strokePx)
+                            style = ringStroke
                         )
                     }
                 }
@@ -210,7 +218,7 @@ private fun PhotoLayer(
 
 private val PHOTO_EDGE = 2.dp
 private val EdgeShape = InsetShape(PHOTO_EDGE, HeldPhotoShape)
-private const val BACKDROP_DIM_ALPHA = 0.42f
+private const val BACKDROP_DIM_ALPHA = 0.56f
 private const val RING_START_FACTOR = 0.46f
 private const val RING_SPAN_FACTOR = 0.90f
 private const val RING_STROKE_DP = 3f
