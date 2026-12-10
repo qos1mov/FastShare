@@ -1,0 +1,29 @@
+name: CI retry
+
+# The release pipeline must never stay red because of a transient network error
+# (for example HTTP 429 from Maven Central). When CI fails on main, re-run only the
+# failed jobs, at most twice. A real failure stays red after the retries.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run failed jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          echo "CI run ${RUN_ID} failed on attempt ${ATTEMPT}; re-running failed jobs"
+          gh run rerun "${RUN_ID}" --failed --repo "${GITHUB_REPOSITORY}"

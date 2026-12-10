@@ -441,7 +441,6 @@ jobs:
     permissions:
       contents: write
     env:
-      FASTSHARE_PROD_URL: ${{ vars.FASTSHARE_PROD_URL }}
       EXPECTED_CERT_SHA256: ${{ vars.FASTSHARE_RELEASE_CERT_SHA256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -459,7 +458,6 @@ jobs:
           [ -n "$KS_PW" ] || missing+=("secret FASTSHARE_KEYSTORE_PASSWORD")
           [ -n "$K_ALIAS" ] || missing+=("secret FASTSHARE_KEY_ALIAS")
           [ -n "$K_PW" ] || missing+=("secret FASTSHARE_KEY_PASSWORD")
-          [ -n "$FASTSHARE_PROD_URL" ] || missing+=("variable FASTSHARE_PROD_URL")
           [ -n "$EXPECTED_CERT_SHA256" ] || missing+=("variable FASTSHARE_RELEASE_CERT_SHA256")
           if [ "${#missing[@]}" -gt 0 ]; then
             for m in "${missing[@]}"; do echo "::error::Missing ${m}"; done
@@ -521,9 +519,7 @@ jobs:
         run: |
           ./gradlew assembleRelease --no-daemon \
             -PfastshareVersionCode="$VERSION_CODE" \
-            -PfastshareVersionName="$VERSION_NAME" \
-            -PfastshareRequireProdUrl=true \
-            -PfastshareProdUrl="$FASTSHARE_PROD_URL"
+            -PfastshareVersionName="$VERSION_NAME"
       - name: Verify signed APK
         if: steps.version.outputs.exists == 'false'
         env:
