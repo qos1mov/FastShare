@@ -90,4 +90,7 @@
     <string name="devices_confirm_yes">Kodlar bir xil</string>
     <string name="devices_forget">Unutish</string>
     <string name="devices_my_name">Shu telefon: %1$s</string>
+    <string name="update_new_title">Yangi versiya mavjud</string>
+    <string name="update_action">Yangilash</string>
+    <string name="update_retry">Qayta urinish</string>
 </resources>

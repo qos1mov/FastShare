@@ -30,3 +30,6 @@
 # MediaPipe Graph logs through Flogger, whose StackBasedCallerFinder looks up
 # com.google.common.flogger.FluentLogger by name; renaming it crashes Hand Mode at start.
 -keep class com.google.common.flogger.** { *; }
+# GitHub release JSON is parsed by field name with Moshi reflection.
+-keep class com.fastshare.app.update.GithubRelease { *; }
+-keep class com.fastshare.app.update.GithubAsset { *; }

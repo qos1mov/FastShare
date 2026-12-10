@@ -91,4 +91,7 @@
     <string name="devices_confirm_yes">Codes match</string>
     <string name="devices_forget">Forget</string>
     <string name="devices_my_name">This phone: %1$s</string>
+    <string name="update_new_title">New version available</string>
+    <string name="update_action">Update</string>
+    <string name="update_retry">Retry</string>
 </resources>

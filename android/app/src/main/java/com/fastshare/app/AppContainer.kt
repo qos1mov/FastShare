@@ -18,6 +18,7 @@ import com.fastshare.app.nearby.PrefsTrustedPeers
 import com.fastshare.app.nearby.ReceivedSaver
 import com.fastshare.app.transfer.MediaStorePendingWriter
 import com.fastshare.app.transfer.TransferIo
+import com.fastshare.app.update.UpdateFlow
 import java.io.File
 import java.io.FileNotFoundException
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +59,9 @@ class AppContainer(context: Context) {
 
     /** Photos sent straight to this phone from the gallery. */
     val incoming: NearbyIncoming = NearbyIncoming(appScope, nearby, saver)
+
+    /** In-app updates straight from GitHub Releases. */
+    val updates: UpdateFlow = UpdateFlow(appContext)
 
     val gallery: GalleryRepository = GalleryRepository(appContext)
 

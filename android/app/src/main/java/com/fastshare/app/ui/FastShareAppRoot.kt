@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import com.fastshare.app.R
 import com.fastshare.app.ui.devices.DevicesScreen
 import com.fastshare.app.ui.gallery.GalleryScreen
+import com.fastshare.app.ui.update.UpdateHost
 
 sealed class Screen(val route: String, val titleRes: Int) {
     data object Gallery : Screen("gallery", R.string.gallery)
@@ -42,6 +43,7 @@ fun toggleTarget(currentRoute: String?): Screen = if (currentRoute == Screen.Dev
 @Composable
 fun FastShareAppRoot() {
     AppShell()
+    UpdateHost()
 }
 
 /** No bottom bar and no Settings: the app opens on Gallery and one round button switches screens. */
